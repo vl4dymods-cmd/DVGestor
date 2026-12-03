@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>D y V Gestor | Gestión del taller</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="D y V Gestor, inicio">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M5 18.5 8.2 11a2 2 0 0 1 1.8-1.2h12a2 2 0 0 1 1.8 1.2l3.2 7.5v7a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2H9v2a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7Zm4.1-1h13.8l-1.7-4H10.8l-1.7 4Zm.4 5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Zm12 0a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z"/><path d="M8 5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="brand-copy"><strong>D y V Gestor</strong><small>GESTIÓN DEL TALLER</small></span>
+        </a>
+
+        <div class="nav-caption">MENÚ PRINCIPAL</div>
+        <nav class="main-nav" aria-label="Navegación principal">
+          <button class="nav-item active" type="button" data-section="Inicio" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></svg>
+            <span>Inicio</span>
+          </button>
+          <button class="nav-item" type="button" data-section="Clientes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20h-13Zm13-15a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.8V20h-3"/></svg>
+            <span>Clientes</span>
+            <span class="nav-count" id="nav-count">0</span>
+          </button>
+          <button class="nav-item" id="vehicles-nav" type="button" data-section="Vehículos">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Zm2 3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm10 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>
+            <span>Vehículos</span><span class="nav-count" id="vehicle-nav-count">0</span>
+          </button>
+          <button class="nav-item upcoming" type="button" data-section="Existencias">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Zm0 0v9m9-4.5-9 4.5m-9-4.5 9 4.5m-4.5-2.2v4.5l4.5 2.2 4.5-2.2v-4.5"/></svg>
+            <span>Existencias</span><span class="soon-dot" aria-label="Próximamente"></span>
+          </button>
+          <button class="nav-item" type="button" data-section="Turnos">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+            <span>Turnos</span><span class="nav-count" id="appointments-nav-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="sidebar-help">
+            <span class="help-icon">✦</span>
+            <strong>Tu espacio de trabajo</strong>
+            <p>Una sola herramienta para tener todo bajo control.</p>
+          </div>
+          <div class="profile">
+            <div class="profile-avatar">DV</div>
+            <div class="profile-details"><strong>Mi taller</strong><small id="profile-mode">Almacenamiento local</small></div>
+            <span class="profile-menu" aria-hidden="true">···</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumbs"><span>Gestión</span><span class="crumb-separator">/</span><strong id="section-name">Inicio</strong></div>
+          <div class="topbar-right">
+            <span class="storage-status" id="storage-status"><span class="status-dot"></span><span id="storage-message">Datos guardados en este dispositivo</span></span>
+            <div class="presence-wrap" id="presence-wrap" hidden>
+              <button class="presence-button" id="presence-button" type="button" aria-expanded="false" aria-controls="presence-panel">
+                <span class="presence-dot"></span>
+                <span id="presence-count">0 conectados</span>
+              </button>
+              <div class="presence-panel" id="presence-panel" hidden>
+                <div class="presence-heading">
+                  <strong>Usuarios conectados</strong>
+                  <span id="presence-total">0 en línea</span>
+                </div>
+                <div class="presence-list" id="presence-list"></div>
+              </div>
+            </div>
+            <button class="button button-outline cloud-button" id="cloud-reload-button" type="button" hidden>Cargar nube</button>
+            <button class="button button-primary cloud-button" id="cloud-save-button" type="button" hidden disabled>Guardar</button>
+            <button class="button button-outline cloud-button" id="workspace-invite-button" type="button" hidden>Invitar compañero</button>
+            <button class="button button-outline auth-button" id="auth-button" type="button" hidden>Iniciar sesión</button>
+            <div class="topbar-avatar" aria-hidden="true">DV</div>
+          </div>
+        </header>
+
+        <div class="page-content">
+          <section class="home-page" id="home-page" data-page="home" aria-labelledby="home-title">
+            <div class="home-heading">
+              <p class="eyebrow"><span class="eyebrow-line"></span> D Y V GESTOR</p>
+              <h1 id="home-title">Todo tu taller, <span>en un solo lugar.</span></h1>
+              <p class="welcome-subtitle">Elige una sección para continuar con la gestión de tu negocio.</p>
+            </div>
+            <div class="home-module-grid" aria-label="Funciones principales">
+              <button class="home-module-card" type="button" data-home-page="clients">
+                <span class="home-module-top">
+                  <span class="home-module-icon people-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20h-13Zm13-15a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.8V20h-3"/></svg></span>
+                  <span class="module-status available">Disponible</span>
+                </span>
+                <strong>Clientes</strong>
+                <span class="home-module-description">Administra contactos y consulta los vehículos asociados a cada cliente.</span>
+                <span class="home-module-footer"><span><strong id="home-client-total">0</strong> clientes registrados</span><span class="module-arrow" aria-hidden="true">→</span></span>
+              </button>
+              <button class="home-module-card" type="button" data-home-page="vehicles">
+                <span class="home-module-top">
+                  <span class="home-module-icon car-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Zm2 3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm10 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg></span>
+                  <span class="module-status available">Disponible</span>
+                </span>
+                <strong>Vehículos</strong>
+                <span class="home-module-description">Registra cada unidad con marca, modelo, año, patente y su cliente.</span>
+                <span class="home-module-footer"><span><strong id="home-vehicle-total">0</strong> vehículos registrados</span><span class="module-arrow" aria-hidden="true">→</span></span>
+              </button>
+              <article class="home-module-card coming-soon">
+                <span class="home-module-top">
+                  <span class="home-module-icon inventory-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Zm0 0v9m9-4.5-9 4.5m-9-4.5 9 4.5m-4.5-2.2v4.5l4.5 2.2 4.5-2.2v-4.5"/></svg></span>
+                  <span class="module-status upcoming-status">Próximamente</span>
+                </span>
+                <strong>Existencias</strong>
+                <span class="home-module-description">Control de repuestos, productos y cantidades disponibles en el taller.</span>
+                <span class="home-module-footer"><span>Gestión de inventario</span></span>
+              </article>
+              <button class="home-module-card" type="button" data-home-page="appointments">
+                <span class="home-module-top">
+                  <span class="home-module-icon calendar-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>
+                  <span class="module-status available">Disponible</span>
+                </span>
+                <strong>Turnos</strong>
+                <span class="home-module-description">Organiza los turnos del taller en un calendario por día.</span>
+                <span class="home-module-footer"><span><strong id="home-appointment-total">0</strong> turnos agendados</span><span class="module-arrow" aria-hidden="true">→</span></span>
+              </button>
+            </div>
+            <section class="home-next-panel" aria-labelledby="home-next-title">
+              <div class="panel-heading">
+                <div>
+                  <h2 id="home-next-title">Próximo turno</h2>
+                  <p>La próxima fecha agendada en tu taller.</p>
+                </div>
+                <button class="button button-outline" id="home-open-calendar" type="button">Abrir calendario</button>
+              </div>
+              <div class="home-next-content" id="home-next-content"></div>
+            </section>
+          </section>
+
+          <section class="welcome-row" id="clients-welcome" data-page="clients" hidden>
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span> TU TALLER, MÁS ORGANIZADO</p>
+              <h1>Todo empieza con tus <span>clientes.</span></h1>
+              <p class="welcome-subtitle">Guarda los datos de tus clientes y construye una base para gestionar tu taller.</p>
+            </div>
+            <button class="button button-primary welcome-action" type="button" id="add-client-top">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Agregar cliente
+            </button>
+          </section>
+
+          <section class="stats-grid" id="clients-stats" data-page="clients" aria-label="Resumen de clientes" hidden>
+            <article class="stat-card clients-stat">
+              <div class="stat-top"><span class="stat-icon people-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20h-13Zm13-15a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.8V20h-3"/></svg></span><span class="stat-label">CLIENTES REGISTRADOS</span></div>
+              <div class="stat-bottom"><strong id="client-total">0</strong><span class="stat-note">en tu base de datos</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-icon car-icon"><svg viewBox="0 0 24 24"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Z"/></svg></span><span class="stat-label">VEHÍCULOS</span></div>
+              <div class="stat-bottom"><strong class="muted-number" id="vehicle-total">0</strong><span class="stat-note">unidades registradas</span></div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-icon calendar-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span class="stat-label">TURNOS</span></div>
+              <div class="stat-bottom"><strong class="muted-number" id="client-appointment-total">0</strong><span class="stat-note">turnos agendados</span></div>
+            </article>
+          </section>
+
+          <section class="clients-panel" id="clients-panel" data-page="clients" aria-labelledby="clients-title" hidden>
+            <div class="panel-heading">
+              <div>
+                <div class="title-with-count"><h2 id="clients-title">Base de clientes</h2><span class="heading-count" id="heading-count">0</span></div>
+                <p>Administra y encuentra rápidamente los contactos de tu taller.</p>
+              </div>
+              <button class="button button-primary panel-add" type="button" id="add-client">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+                Nuevo cliente
+              </button>
+            </div>
+
+            <div class="table-toolbar">
+              <label class="search-box">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.8"/><path d="m13 13 4 4"/></svg>
+                <input id="client-search" type="search" placeholder="Buscar por nombre o teléfono..." autocomplete="off">
+                <kbd>⌘ K</kbd>
+              </label>
+              <span class="results-label" id="results-label">0 clientes</span>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>CLIENTE</th><th>TELÉFONO</th><th>VEHÍCULOS</th><th>REGISTRO</th><th class="actions-heading">ACCIONES</th></tr></thead>
+                <tbody id="client-list"></tbody>
+              </table>
+              <div class="empty-state" id="empty-state">
+                <div class="empty-illustration" aria-hidden="true">
+                  <span class="empty-circle"></span>
+                  <svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="9"/><path d="M15 52v-5a17 17 0 0 1 34 0v5H15Z"/><path d="M49 17h10m-5-5v10"/></svg>
+                </div>
+                <h3 id="empty-title">Tu base de clientes comienza aquí</h3>
+                <p id="empty-copy">Agrega tu primer cliente para tener sus datos siempre a mano.</p>
+                <button class="button button-outline" id="empty-add" type="button">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+                  Agregar primer cliente
+                </button>
+              </div>
+            </div>
+            <div class="table-footer"><span id="footer-count">Mostrando 0 clientes</span><span id="persistence-note">Los datos se guardan automáticamente <span class="footer-check">✓</span></span></div>
+          </section>
+
+          <div id="vehicles-page" data-page="vehicles" hidden>
+            <section class="welcome-row">
+              <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> VEHÍCULOS DE TUS CLIENTES</p>
+                <h1>Un registro para cada <span>vehículo.</span></h1>
+                <p class="welcome-subtitle">Organiza marcas y modelos, registra cada unidad y asígnala a su cliente.</p>
+              </div>
+              <button class="button button-primary welcome-action" id="add-vehicle-top" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+                Agregar vehículo
+              </button>
+            </section>
+
+            <section class="stats-grid vehicle-stats" aria-label="Resumen de vehículos">
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-icon car-icon"><svg viewBox="0 0 24 24"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Z"/></svg></span><span class="stat-label">VEHÍCULOS REGISTRADOS</span></div>
+                <div class="stat-bottom"><strong id="vehicle-page-total">0</strong><span class="stat-note">unidades de clientes</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-icon people-icon"><svg viewBox="0 0 24 24"><path d="M4 20V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15H4Zm0 0h16M8 7h8M8 11h8m-8 4h5"/></svg></span><span class="stat-label">MARCAS</span></div>
+                <div class="stat-bottom"><strong id="brand-total">0</strong><span class="stat-note">en tu catálogo</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-icon calendar-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16M8 3v4m8 2v6m-8 2v4"/></svg></span><span class="stat-label">MODELOS</span></div>
+                <div class="stat-bottom"><strong id="model-total">0</strong><span class="stat-note">en tu catálogo</span></div>
+              </article>
+            </section>
+
+            <section class="clients-panel" id="vehicles-list-panel" aria-labelledby="vehicles-title">
+              <div class="panel-heading">
+                <div>
+                  <div class="title-with-count"><h2 id="vehicles-title">Vehículos registrados</h2><span class="heading-count" id="vehicles-heading-count">0</span></div>
+                  <p>Cada unidad queda asociada a un cliente y una patente.</p>
+                </div>
+                <div class="panel-actions">
+                  <button class="button button-outline" id="open-catalog" type="button">Marcas y modelos</button>
+                  <button class="button button-primary panel-add" id="add-vehicle" type="button">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+                    Nuevo vehículo
+                  </button>
+                </div>
+              </div>
+              <div class="table-toolbar">
+                <label class="search-box">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.8"/><path d="m13 13 4 4"/></svg>
+                  <input id="vehicle-search" type="search" placeholder="Buscar por patente, marca, modelo o cliente..." autocomplete="off">
+                </label>
+                <span class="results-label" id="vehicle-results-label">0 vehículos</span>
+              </div>
+              <div class="table-wrap">
+                <table class="vehicles-table">
+                  <thead><tr><th>VEHÍCULO</th><th>PATENTE</th><th>CLIENTE</th><th class="actions-heading">ACCIONES</th></tr></thead>
+                  <tbody id="vehicle-list"></tbody>
+                </table>
+                <div class="empty-state" id="vehicle-empty-state">
+                  <div class="empty-illustration" aria-hidden="true">
+                    <span class="empty-circle"></span>
+                    <svg viewBox="0 0 64 64"><path d="m8 36 4-13a4 4 0 0 1 4-3h32a4 4 0 0 1 4 3l4 13v13h-5v-5H13v5H8V36Zm4 0h40l-3-10H15l-3 10Zm9 9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm22 0a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
+                  </div>
+                  <h3 id="vehicle-empty-title">Todavía no hay vehículos registrados</h3>
+                  <p id="vehicle-empty-copy">Primero crea marcas y modelos; luego registra una unidad y asígnala a un cliente.</p>
+                  <button class="button button-outline" id="vehicle-empty-add" type="button">Agregar vehículo</button>
+                </div>
+              </div>
+              <div class="table-footer"><span id="vehicle-footer-count">Mostrando 0 vehículos</span><span>La patente identifica cada unidad</span></div>
+            </section>
+
+            <section class="clients-panel catalog-panel" id="vehicle-catalog-panel" aria-labelledby="catalog-title" hidden>
+              <div class="panel-heading">
+                <div>
+                  <div class="title-with-count"><h2 id="catalog-title">Catálogo de vehículos</h2></div>
+                  <p>Registra cada marca una vez y agrega sus modelos para reutilizarlos.</p>
+                </div>
+                <button class="button button-outline" id="back-to-vehicles" type="button">Volver a vehículos</button>
+              </div>
+              <div class="catalog-grid">
+                <section class="catalog-card" aria-labelledby="brands-title">
+                  <div class="catalog-card-heading">
+                    <div><h3 id="brands-title">Marcas</h3><p id="brands-count">0 marcas registradas</p></div>
+                    <button class="button button-primary panel-add" id="add-brand" type="button">Agregar marca</button>
+                  </div>
+                  <div class="catalog-list" id="brand-list"></div>
+                  <p class="catalog-empty" id="brand-empty">Aún no agregaste marcas.</p>
+                </section>
+                <section class="catalog-card" aria-labelledby="models-title">
+                  <div class="catalog-card-heading">
+                    <div><h3 id="models-title">Modelos</h3><p id="models-count">0 modelos registrados</p></div>
+                    <button class="button button-primary panel-add" id="add-model" type="button">Agregar modelo</button>
+                  </div>
+                  <div class="catalog-list" id="model-list"></div>
+                  <p class="catalog-empty" id="model-empty">Agrega una marca y después registra sus modelos.</p>
+                </section>
+              </div>
+            </section>
+          </div>
+
+          <section class="appointments-page" id="appointments-page" data-page="appointments" hidden aria-labelledby="appointments-title">
+            <section class="welcome-row">
+              <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> AGENDA DEL TALLER</p>
+                <h1 id="appointments-title">Calendario de <span>turnos.</span></h1>
+                <p class="welcome-subtitle">Selecciona un día para consultar o agendar turnos. No se manejan horarios.</p>
+              </div>
+              <button class="button button-primary welcome-action" id="add-appointment" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+                Nuevo turno
+              </button>
+            </section>
+            <section class="calendar-layout" aria-label="Calendario y turnos del día">
+              <div class="calendar-panel">
+                <div class="calendar-toolbar">
+                  <button class="calendar-month-button" id="calendar-previous-month" type="button" aria-label="Mes anterior">‹</button>
+                  <h2 id="calendar-month-label"></h2>
+                  <button class="calendar-month-button" id="calendar-next-month" type="button" aria-label="Mes siguiente">›</button>
+                </div>
+                <div class="calendar-grid" id="calendar-grid" aria-label="Días del mes"></div>
+              </div>
+              <section class="selected-day-panel" aria-labelledby="selected-day-title">
+                <div class="selected-day-heading">
+                  <div>
+                    <p class="eyebrow"><span class="eyebrow-line"></span> TURNOS DEL DÍA</p>
+                    <h2 id="selected-day-title"></h2>
+                  </div>
+                  <button class="button button-outline" id="add-appointment-selected" type="button">Agendar</button>
+                </div>
+                <div class="appointment-list" id="appointment-list"></div>
+              </section>
+            </section>
+          </section>
+
+          <footer class="page-footer"><span>D y V Gestor <span class="footer-dot">·</span> Gestión simple para tu taller</span><span>Versión inicial <span class="version-pill">01</span></span></footer>
+        </div>
+      </main>
+    </div>
+
+    <dialog class="client-dialog" id="client-dialog" aria-labelledby="dialog-title">
+      <form id="client-form" novalidate>
+        <div class="dialog-header">
+          <div class="dialog-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20h-13Zm13-15a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.8V20h-3"/></svg></div>
+          <button class="dialog-close" type="button" id="close-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">BASE DE CLIENTES</p>
+          <h2 id="dialog-title">Agregar cliente</h2>
+          <p class="dialog-description">Completa los datos de contacto para guardarlo en tu base.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="first-name">Nombre <span>*</span></label>
+          <input id="first-name" name="firstName" type="text" maxlength="60" placeholder="Ej. Martín" autocomplete="given-name" required>
+          <label for="last-name">Apellido <span>*</span></label>
+          <input id="last-name" name="lastName" type="text" maxlength="60" placeholder="Ej. González" autocomplete="family-name" required>
+          <label for="phone">Número telefónico <span>*</span></label>
+          <input id="phone" name="phone" type="tel" maxlength="30" placeholder="Ej. +54 11 1234-5678" autocomplete="tel" required>
+          <p class="form-error" id="form-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" id="cancel-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit" id="save-client">Guardar cliente</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog appointment-dialog" id="appointment-dialog" aria-labelledby="appointment-dialog-title">
+      <form id="appointment-form" novalidate>
+        <div class="dialog-header">
+          <div class="dialog-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m5 5h4m-2-2v4"/></svg></div>
+          <button class="dialog-close" type="button" id="close-appointment-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">AGENDA DEL TALLER</p>
+          <h2 id="appointment-dialog-title">Agendar turno</h2>
+          <p class="dialog-description">Elige el día y agrega los detalles del trabajo.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="appointment-date">Día <span>*</span></label>
+          <input id="appointment-date" name="date" type="date" required>
+          <label for="appointment-client">Cliente (opcional)</label>
+          <select id="appointment-client" name="clientId">
+            <option value="">Sin cliente asignado</option>
+          </select>
+          <label for="appointment-vehicle">Vehículo (opcional)</label>
+          <select id="appointment-vehicle" name="vehicleId" disabled>
+            <option value="">Selecciona un cliente primero</option>
+          </select>
+          <label for="appointment-description">Descripción del trabajo <span>*</span></label>
+          <textarea id="appointment-description" name="description" rows="3" maxlength="300" placeholder="Ej. Cambio de aceite" required></textarea>
+          <p class="form-error" id="appointment-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" id="cancel-appointment-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit" id="save-appointment">Guardar turno</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
+      <form id="auth-form">
+        <div class="dialog-header">
+          <div class="dialog-icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <button class="dialog-close" type="button" id="close-auth-dialog" aria-label="Cerrar ventana de inicio de sesión" title="Cerrar">×</button>
+          <p class="dialog-eyebrow">D Y V GESTOR · ACCESO SEGURO</p>
+          <h2 id="auth-title">Inicia sesión</h2>
+          <p class="dialog-description" id="auth-description">Accede con nombre de usuario y contraseña.</p>
+        </div>
+        <div class="dialog-fields" id="auth-credentials">
+          <label for="auth-username">Nombre de usuario <span>*</span></label>
+          <input id="auth-username" name="username" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,28}[A-Za-z0-9]" placeholder="Ej. walter" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <label for="auth-password">Contraseña <span>*</span></label>
+          <input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required>
+          <div id="workspace-name-field" hidden>
+            <label for="workspace-name">Nombre del taller</label>
+            <input id="workspace-name" name="workspaceName" type="text" maxlength="100" value="D y V Gestor" autocomplete="organization">
+          </div>
+          <div id="workspace-invite-field" hidden>
+            <label for="workspace-invite-code">Código de invitación (opcional)</label>
+            <input id="workspace-invite-code" name="workspaceInviteCode" type="text" maxlength="39" placeholder="Pega el código de tu compañero" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <small class="field-note">Sin código se creará un taller nuevo. Con código, esta cuenta se unirá al taller existente.</small>
+          </div>
+          <p class="field-note" id="auth-note">No se necesita correo. La recuperación por correo está desactivada.</p>
+          <p class="form-error" id="auth-error" role="alert"></p>
+          <button class="auth-mode-toggle" id="auth-mode-toggle" type="button">¿Primera vez? Crear cuenta</button>
+        </div>
+        <div class="dialog-fields" id="workspace-join-panel" hidden>
+          <p class="field-note">Esta cuenta aún no está vinculada a un taller. Pega el código de invitación que te compartió el responsable.</p>
+          <label for="join-workspace-code">Código de invitación <span>*</span></label>
+          <input id="join-workspace-code" type="text" maxlength="39" placeholder="Pega el código de invitación" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <p class="form-error" id="workspace-join-error" role="alert"></p>
+          <button class="button button-primary" id="join-workspace-button" type="button">Unirme al taller</button>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-primary" type="submit" id="auth-submit">Iniciar sesión</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog auth-dialog" id="workspace-invite-dialog" aria-labelledby="workspace-invite-title">
+      <form>
+        <div class="dialog-header">
+          <div class="dialog-icon"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m3-3h-6"/></svg></div>
+          <p class="dialog-eyebrow">D Y V GESTOR · ACCESO COMPARTIDO</p>
+          <h2 id="workspace-invite-title">Invitar a tu compañero</h2>
+          <p class="dialog-description">Genera un código para que su cuenta acceda al mismo taller.</p>
+        </div>
+        <div class="dialog-fields">
+          <p class="field-note">El código se puede usar una sola vez y caduca en 7 días. Generar otro reemplazará cualquier invitación anterior.</p>
+          <label for="workspace-invite-result">Código de invitación</label>
+          <input id="workspace-invite-result" type="text" readonly hidden>
+          <p class="form-error" id="workspace-invite-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-outline" id="copy-workspace-invite" type="button" hidden>Copiar código</button>
+          <button class="button button-outline" id="close-workspace-invite" type="button">Cerrar</button>
+          <button class="button button-primary" id="generate-workspace-invite" type="button">Generar código</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog" id="vehicle-dialog" aria-labelledby="vehicle-dialog-title">
+      <form id="vehicle-form" novalidate>
+        <div class="dialog-header">
+          <div class="dialog-icon"><svg viewBox="0 0 24 24"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Z"/></svg></div>
+          <button class="dialog-close" type="button" data-close-dialog="vehicle-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">BASE DE VEHÍCULOS</p>
+          <h2 id="vehicle-dialog-title">Agregar vehículo</h2>
+          <p class="dialog-description">Registra una unidad y vincúlala con su cliente.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="vehicle-brand">Marca <span>*</span></label>
+          <select id="vehicle-brand" name="brandId" required></select>
+          <label for="vehicle-model">Modelo <span>*</span></label>
+          <select id="vehicle-model" name="modelId" required></select>
+          <label for="vehicle-year">Año <span>*</span></label>
+          <input id="vehicle-year" name="year" type="number" min="1886" max="2200" placeholder="Ej. 2020" required>
+          <label for="vehicle-plate">Patente <span>*</span></label>
+          <input id="vehicle-plate" name="licensePlate" type="text" maxlength="15" placeholder="Ej. AB 123 CD" autocomplete="off" required>
+          <label for="vehicle-client">Cliente <span>*</span></label>
+          <select id="vehicle-client" name="clientId" required></select>
+          <p class="form-error" id="vehicle-error" role="alert"></p>
+          <button class="auth-mode-toggle" id="vehicle-catalog-link" type="button">¿No encuentras la marca o el modelo? Gestionar catálogo</button>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="vehicle-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit" id="save-vehicle">Guardar vehículo</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog compact-dialog" id="vehicle-transfer-dialog" aria-labelledby="vehicle-transfer-dialog-title">
+      <form id="vehicle-transfer-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="vehicle-transfer-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">TRANSFERENCIA DE VEHÍCULO</p>
+          <h2 id="vehicle-transfer-dialog-title">Cambiar dueño</h2>
+          <p class="dialog-description" id="vehicle-transfer-description">Elige el nuevo propietario registrado.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="vehicle-transfer-client">Nuevo dueño <span>*</span></label>
+          <select id="vehicle-transfer-client" name="clientId" required></select>
+          <p class="form-error" id="vehicle-transfer-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="vehicle-transfer-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit">Confirmar transferencia</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog service-record-dialog" id="vehicle-record-dialog" aria-labelledby="vehicle-record-dialog-title">
+      <div class="dialog-header">
+        <button class="dialog-close" type="button" data-close-dialog="vehicle-record-dialog" aria-label="Cerrar">×</button>
+        <p class="dialog-eyebrow">FICHA TÉCNICA</p>
+        <h2 id="vehicle-record-dialog-title">Historial del vehículo</h2>
+        <p class="dialog-description" id="vehicle-record-description"></p>
+      </div>
+      <div class="service-record-summary" id="vehicle-record-summary"></div>
+      <div class="service-record-toolbar">
+        <strong>Consultas registradas</strong>
+        <div class="service-record-actions">
+          <button class="button button-outline" id="print-record" type="button">Imprimir informe</button>
+          <button class="button button-primary" id="add-record-entry" type="button">Agregar entrada</button>
+        </div>
+      </div>
+      <div class="service-record-list" id="vehicle-record-list"></div>
+    </dialog>
+
+    <dialog class="client-dialog appointment-dialog" id="record-entry-dialog" aria-labelledby="record-entry-dialog-title">
+      <form id="record-entry-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="record-entry-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">NUEVA ENTRADA</p>
+          <h2 id="record-entry-dialog-title">Agregar consulta</h2>
+          <p class="dialog-description" id="record-entry-description"></p>
+        </div>
+        <div class="dialog-fields">
+          <label for="record-entry-date">Fecha <span>*</span></label>
+          <input id="record-entry-date" name="date" type="date" required>
+          <label for="record-entry-client">Cliente <span>*</span></label>
+          <select id="record-entry-client" name="clientId" required></select>
+          <label for="record-entry-diagnosis">Diagnóstico <span>*</span></label>
+          <textarea id="record-entry-diagnosis" name="diagnosis" rows="3" maxlength="1000" placeholder="Describe la consulta o diagnóstico" required></textarea>
+          <label for="record-entry-budget">Presupuesto</label>
+          <input id="record-entry-budget" name="budget" type="text" maxlength="100" placeholder="Ej. $150.000">
+          <p class="form-error" id="record-entry-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="record-entry-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar entrada</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog appointment-dialog" id="close-appointment-dialog-final" aria-labelledby="close-appointment-title">
+      <form id="close-appointment-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="close-appointment-dialog-final" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">FINALIZAR TURNO</p>
+          <h2 id="close-appointment-title">Cerrar turno</h2>
+          <p class="dialog-description" id="close-appointment-description"></p>
+        </div>
+        <div class="dialog-fields">
+          <label for="close-appointment-diagnosis">Diagnóstico final <span>*</span></label>
+          <textarea id="close-appointment-diagnosis" name="diagnosis" rows="4" maxlength="1000" placeholder="Describe el trabajo realizado o la consulta final" required></textarea>
+          <label for="close-appointment-budget">Presupuesto final</label>
+          <input id="close-appointment-budget" name="budget" type="text" maxlength="100" placeholder="Ej. $150.000">
+          <p class="form-error" id="close-appointment-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="close-appointment-dialog-final">Cancelar</button>
+          <button class="button button-primary" type="submit">Cerrar y registrar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog compact-dialog" id="brand-dialog" aria-labelledby="brand-dialog-title">
+      <form id="brand-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="brand-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">CATÁLOGO DE VEHÍCULOS</p>
+          <h2 id="brand-dialog-title">Agregar marca</h2>
+          <p class="dialog-description">La marca quedará disponible para registrar sus modelos.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="brand-name">Nombre de la marca <span>*</span></label>
+          <input id="brand-name" name="name" type="text" maxlength="60" placeholder="Ej. Toyota" required>
+          <p class="form-error" id="brand-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="brand-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar marca</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog compact-dialog" id="model-dialog" aria-labelledby="model-dialog-title">
+      <form id="model-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="model-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">CATÁLOGO DE VEHÍCULOS</p>
+          <h2 id="model-dialog-title">Agregar modelo</h2>
+          <p class="dialog-description">Selecciona la marca a la que pertenece este modelo.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="model-brand">Marca <span>*</span></label>
+          <select id="model-brand" name="brandId" required></select>
+          <label for="model-name">Nombre del modelo <span>*</span></label>
+          <input id="model-name" name="name" type="text" maxlength="60" placeholder="Ej. Hilux" required>
+          <p class="form-error" id="model-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="model-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar modelo</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
