@@ -24,15 +24,34 @@ create table if not exists public.workspace_invites (
   expires_at timestamptz not null
 );
 
-alter table public.workspace_invites
-  drop constraint if exists workspace_invites_code_check;
-
 delete from public.workspace_invites
 where code !~ '^[a-z0-9#$%&]{6}$';
 
-alter table public.workspace_invites
-  add constraint workspace_invites_code_check
-  check (code ~ '^[a-z0-9#$%&]{6}$');
+do $$
+declare
+  constraint_record record;
+begin
+  for constraint_record in
+    select con.conname
+    from pg_constraint as con
+    join pg_attribute as attr
+      on attr.attrelid = con.conrelid
+     and attr.attnum = any(con.conkey)
+    where con.conrelid = 'public.workspace_invites'::regclass
+      and con.contype = 'c'
+      and attr.attname = 'code'
+  loop
+    execute pg_catalog.format(
+      'alter table public.workspace_invites drop constraint %I',
+      constraint_record.conname
+    );
+  end loop;
+
+  alter table public.workspace_invites
+    add constraint workspace_invites_code_check
+    check (code ~ '^[a-z0-9#$%&]{6}$');
+end;
+$$;
 
 create table if not exists public.clients (
   id uuid primary key default gen_random_uuid(),

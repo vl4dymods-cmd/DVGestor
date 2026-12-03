@@ -1507,7 +1507,11 @@ async function generateWorkspaceInvite() {
     const { data, error } = await supabaseClient.rpc("create_workspace_invite");
     if (error) throw error;
     if (typeof data !== "string" || !INVITE_CODE_PATTERN.test(data)) {
-      throw new Error("Supabase devolvió un código de invitación con un formato inesperado.");
+      const receivedLength = typeof data === "string" ? data.length : "desconocida";
+      throw new Error(
+        `Supabase sigue devolviendo un formato no válido (${receivedLength} caracteres). ` +
+        "Ejecuta supabase-workspace-invites-migration.sql en Supabase SQL Editor y vuelve a generar el código."
+      );
     }
     workspaceInviteResult.value = formatInviteCode(data);
     workspaceInviteResult.hidden = false;
