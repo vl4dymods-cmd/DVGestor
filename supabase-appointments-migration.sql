@@ -21,24 +21,6 @@ create table if not exists public.appointments (
 create index if not exists appointments_workspace_date_idx
   on public.appointments (workspace_id, appointment_date);
 
-alter table public.appointments add column if not exists status text not null default 'open';
-alter table public.appointments add column if not exists closed_at timestamptz;
-
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_constraint
-    where conrelid = 'public.appointments'::regclass
-      and conname = 'appointments_status_valid'
-  ) then
-    alter table public.appointments
-      add constraint appointments_status_valid
-      check (status in ('open', 'closed'));
-  end if;
-end;
-$$;
-
 alter table public.appointments enable row level security;
 
 drop policy if exists "Members can view workspace appointments" on public.appointments;

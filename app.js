@@ -124,7 +124,6 @@ let isSavingCloud = false;
 let transferringVehicleId = null;
 let activeRecordVehicleId = null;
 let closingAppointmentId = null;
-let appointmentsStatusSupported = false;
 let presenceChannel = null;
 let connectedUsers = new Map();
 
@@ -541,7 +540,7 @@ function getAppointmentVehicleLabel(appointment) {
 function renderHomeNextAppointment() {
   const todayKey = dateKey(new Date());
   const nextAppointment = appointments
-    .filter((appointment) => appointment.status !== "closed" && appointment.date >= todayKey)
+    .filter((appointment) => appointment.date >= todayKey)
     .sort((first, second) => first.date.localeCompare(second.date) || first.description.localeCompare(second.description))[0];
   document.querySelector("#home-appointment-total").textContent = String(appointments.length);
 
@@ -608,18 +607,15 @@ function renderAppointments() {
     .sort((first, second) => first.description.localeCompare(second.description, "es"));
   appointmentList.innerHTML = selectedAppointments.length
     ? selectedAppointments.map((appointment) => `
-      <article class="appointment-item${appointment.status === "closed" ? " is-closed" : ""}">
+      <article class="appointment-item">
         <div class="appointment-item-mark" aria-hidden="true"></div>
         <div class="appointment-item-details">
           <strong>${escapeHtml(appointment.description)}</strong>
           <span>${escapeHtml(getAppointmentClientLabel(appointment))}</span>
           <small>${escapeHtml(getAppointmentVehicleLabel(appointment))}</small>
-          ${appointment.status === "closed" ? '<small class="appointment-status closed">Turno cerrado</small>' : '<small class="appointment-status">Turno abierto</small>'}
         </div>
         <div class="row-actions">
-          ${appointment.status !== "closed"
-            ? `<button class="icon-button close-appointment" type="button" data-appointment-action="close" data-id="${escapeHtml(appointment.id)}" aria-label="Cerrar turno: ${escapeHtml(appointment.description)}" title="Cerrar turno">✓</button>`
-            : ""}
+          <button class="icon-button close-appointment" type="button" data-appointment-action="close" data-id="${escapeHtml(appointment.id)}" aria-label="Cerrar turno: ${escapeHtml(appointment.description)}" title="Cerrar turno">✓</button>
           <button class="icon-button" type="button" data-appointment-action="edit" data-id="${escapeHtml(appointment.id)}" aria-label="Editar turno: ${escapeHtml(appointment.description)}" title="Editar">✎</button>
           <button class="icon-button delete" type="button" data-appointment-action="delete" data-id="${escapeHtml(appointment.id)}" aria-label="Eliminar turno: ${escapeHtml(appointment.description)}" title="Eliminar">×</button>
         </div>
@@ -868,38 +864,11 @@ function mapRemoteAppointment(row) {
     vehicleId: row.vehicle_id,
     description: row.description,
     createdAt: row.created_at,
-    status: row.status || "open",
-    closedAt: row.closed_at || null,
   };
 }
 
 async function fetchRemoteState() {
-  let appointmentSelection =
-    "id, appointment_date, client_id, vehicle_id, description, created_at, status, closed_at";
-  let appointmentResult = await supabaseClient.from("appointments")
-    .select(appointmentSelection)
-    .eq("workspace_id", workspaceId)
-    .order("appointment_date");
-
-  if (appointmentResult.error) {
-    const missingStatus =
-      appointmentResult.error.code === "42703" ||
-      /(?:status|closed_at).*does not exist|column .*appointments\.(?:status|closed_at)/i.test(
-        `${appointmentResult.error.message || ""} ${appointmentResult.error.details || ""}`
-      );
-    if (!missingStatus) throw appointmentResult.error;
-    appointmentsStatusSupported = false;
-    appointmentSelection =
-      "id, appointment_date, client_id, vehicle_id, description, created_at";
-    appointmentResult = await supabaseClient.from("appointments")
-      .select(appointmentSelection)
-      .eq("workspace_id", workspaceId)
-      .order("appointment_date");
-  } else {
-    appointmentsStatusSupported = true;
-  }
-
-  const [clientResult, brandResult, modelResult, vehicleResult] = await Promise.all([
+  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult] = await Promise.all([
     supabaseClient.from("clients")
       .select("id, first_name, last_name, phone, created_at, updated_at")
       .eq("workspace_id", workspaceId)
@@ -916,6 +885,10 @@ async function fetchRemoteState() {
       .select("id, client_id, brand_id, model_id, model_year, license_plate, technical_data, created_at, updated_at")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false }),
+    supabaseClient.from("appointments")
+      .select("id, appointment_date, client_id, vehicle_id, description, created_at")
+      .eq("workspace_id", workspaceId)
+      .order("appointment_date"),
   ]);
   for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult]) {
     if (result.error) throw result.error;
@@ -1169,11 +1142,6 @@ async function saveCloudChanges() {
 
     const workingState = normalizeState(currentState());
     validateCloudReferences(workingState);
-    if (!appointmentsStatusSupported && workingState.appointments.some((appointment) => appointment.status === "closed")) {
-      throw new Error(
-        "La tabla appointments todavía no tiene las columnas status y closed_at. Ejecuta supabase-appointments-migration.sql en SQL Editor y vuelve a cargar la nube."
-      );
-    }
     const clientsToSave = changedRecords(cloudBaseline, workingState, "clients").map((client) => ({
       id: client.id,
       workspace_id: workspaceId,
@@ -1220,12 +1188,6 @@ async function saveCloudChanges() {
       vehicle_id: appointment.vehicleId,
       description: appointment.description.trim(),
       created_at: appointment.createdAt || new Date().toISOString(),
-      ...(appointmentsStatusSupported
-        ? {
-            status: appointment.status || "open",
-            closed_at: appointment.closedAt || null,
-          }
-        : {}),
     }));
 
     await insertChangedRows("clients", clientsToSave, true);
@@ -1636,10 +1598,6 @@ function openAppointmentDialog(date = selectedAppointmentDate, appointment = nul
     if (supabaseClient && !workspaceId) openAuthDialog();
     return;
   }
-  if (appointment && appointment.status === "closed") {
-    showToast("Los turnos cerrados no se pueden editar. El historial final ya quedó registrado.", true);
-    return;
-  }
   editingAppointmentId = appointment ? appointment.id : null;
   appointmentForm.reset();
   appointmentError.textContent = "";
@@ -1691,8 +1649,6 @@ function saveAppointment(event) {
     vehicleId,
     description,
     createdAt: existingAppointment ? existingAppointment.createdAt : new Date().toISOString(),
-    status: existingAppointment ? existingAppointment.status || "open" : "open",
-    closedAt: existingAppointment ? existingAppointment.closedAt || null : null,
   };
   let nextVehicles = vehicles;
   if (existingAppointment && existingAppointment.vehicleId && existingAppointment.vehicleId !== vehicleId) {
@@ -2038,10 +1994,6 @@ function openCloseAppointmentDialog(appointment) {
     if (supabaseClient && !workspaceId) openAuthDialog();
     return;
   }
-  if (appointment.status === "closed") {
-    showToast("Este turno ya está cerrado.");
-    return;
-  }
   const vehicle = vehicles.find((item) => item.id === appointment.vehicleId);
 
   closingAppointmentId = appointment.id;
@@ -2062,11 +2014,6 @@ closeAppointmentForm.addEventListener("submit", (event) => {
     closeAppointmentError.textContent = "El turno ya no existe.";
     return;
   }
-  if (appointment.status === "closed") {
-    closeAppointmentDialog.close();
-    showToast("Este turno ya estaba cerrado.");
-    return;
-  }
   const vehicle = appointment.vehicleId
     ? vehicles.find((item) => item.id === appointment.vehicleId)
     : null;
@@ -2082,11 +2029,6 @@ closeAppointmentForm.addEventListener("submit", (event) => {
   if (!window.confirm(confirmationText)) return;
 
   const closedAt = new Date().toISOString();
-  const nextAppointments = appointments.map((item) =>
-    item.id === appointment.id
-      ? { ...item, status: "closed", closedAt, description: diagnosis }
-      : item
-  );
   let nextVehicles = vehicles;
   if (vehicle) {
     const entries = getRecordEntries(vehicle);
@@ -2121,7 +2063,7 @@ closeAppointmentForm.addEventListener("submit", (event) => {
     brands,
     models,
     vehicles: nextVehicles,
-    appointments: nextAppointments,
+    appointments: appointments.filter((item) => item.id !== appointment.id),
   })) {
     closingAppointmentId = null;
     closeAppointmentDialog.close();

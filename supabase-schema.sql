@@ -230,8 +230,6 @@ create table if not exists public.appointments (
   client_id uuid,
   vehicle_id uuid,
   description text not null check (length(trim(description)) between 1 and 300),
-  status text not null default 'open' check (status in ('open', 'closed')),
-  closed_at timestamptz,
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   unique (id, workspace_id),
@@ -244,34 +242,6 @@ create table if not exists public.appointments (
     references public.vehicles (id, workspace_id)
     on delete set null (vehicle_id)
 );
-
-alter table public.appointments add column if not exists status text;
-alter table public.appointments alter column status set default 'open';
-update public.appointments set status = 'open' where status is null;
-alter table public.appointments alter column status set not null;
-
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_constraint
-    where conrelid = 'public.appointments'::regclass
-      and conname = 'appointments_status_valid'
-  ) then
-    alter table public.appointments
-      add constraint appointments_status_valid
-      check (status in ('open', 'closed'));
-  else
-    alter table public.appointments
-      drop constraint appointments_status_valid;
-    alter table public.appointments
-      add constraint appointments_status_valid
-      check (status in ('open', 'closed'));
-  end if;
-end;
-$$;
-
-alter table public.appointments add column if not exists closed_at timestamptz;
 
 create index if not exists appointments_workspace_date_idx
   on public.appointments (workspace_id, appointment_date);
