@@ -425,7 +425,7 @@
           </div>
           <div id="workspace-invite-field" hidden>
             <label for="workspace-invite-code">Código de invitación (opcional)</label>
-            <input id="workspace-invite-code" name="workspaceInviteCode" type="text" maxlength="39" placeholder="Pega el código de tu compañero" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <input id="workspace-invite-code" name="workspaceInviteCode" type="text" maxlength="6" placeholder="Ej. ab3#$%" autocomplete="off" autocapitalize="none" spellcheck="false">
             <small class="field-note">Sin código se creará un taller nuevo. Con código, esta cuenta se unirá al taller existente.</small>
           </div>
           <p class="field-note" id="auth-note">No se necesita correo. La recuperación por correo está desactivada.</p>
@@ -435,7 +435,7 @@
         <div class="dialog-fields" id="workspace-join-panel" hidden>
           <p class="field-note">Esta cuenta aún no está vinculada a un taller. Pega el código de invitación que te compartió el responsable.</p>
           <label for="join-workspace-code">Código de invitación <span>*</span></label>
-          <input id="join-workspace-code" type="text" maxlength="39" placeholder="Pega el código de invitación" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <input id="join-workspace-code" type="text" maxlength="6" placeholder="Ej. ab3#$%" autocomplete="off" autocapitalize="none" spellcheck="false">
           <p class="form-error" id="workspace-join-error" role="alert"></p>
           <button class="button button-primary" id="join-workspace-button" type="button">Unirme al taller</button>
         </div>

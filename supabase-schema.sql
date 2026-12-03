@@ -18,11 +18,21 @@ create index if not exists workspace_members_user_idx
 
 create table if not exists public.workspace_invites (
   workspace_id uuid primary key references public.workspaces(id) on delete cascade,
-  code text not null unique check (code ~ '^[0-9a-f]{32}$'),
+  code text not null unique check (code ~ '^[a-z0-9#$%&]{6}$'),
   created_by uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null
 );
+
+alter table public.workspace_invites
+  drop constraint if exists workspace_invites_code_check;
+
+delete from public.workspace_invites
+where code !~ '^[a-z0-9#$%&]{6}$';
+
+alter table public.workspace_invites
+  add constraint workspace_invites_code_check
+  check (code ~ '^[a-z0-9#$%&]{6}$');
 
 create table if not exists public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -331,7 +341,21 @@ begin
     raise exception 'Solo el responsable del taller puede crear invitaciones.';
   end if;
 
-  invite_code := lower(replace(pg_catalog.gen_random_uuid()::text, '-', ''));
+  loop
+    invite_code := '';
+    for char_index in 1..6 loop
+      invite_code := invite_code || substr(
+        'abcdefghijklmnopqrstuvwxyz0123456789#$%&',
+        1 + floor(pg_catalog.random() * 40)::integer,
+        1
+      );
+    end loop;
+    exit when not exists (
+      select 1
+      from public.workspace_invites as wi
+      where wi.code = invite_code
+    );
+  end loop;
 
   insert into public.workspace_invites (workspace_id, code, created_by, expires_at)
   values (target_workspace, invite_code, auth.uid(), pg_catalog.now() + interval '7 days')
@@ -370,8 +394,8 @@ begin
     raise exception 'Esta cuenta ya está vinculada a un taller.';
   end if;
 
-  normalized_code := lower(replace(trim(coalesce(invite_code, '')), '-', ''));
-  if normalized_code !~ '^[0-9a-f]{32}$' then
+  normalized_code := lower(trim(coalesce(invite_code, '')));
+  if normalized_code !~ '^[a-z0-9#$%&]{6}$' then
     raise exception 'El código de invitación no es válido.';
   end if;
 

@@ -4,7 +4,7 @@ const CLOUD_WORKSPACE_KEY = "dv-gestor.cloud-workspace.v1";
 const CLOUD_BASELINE_KEY_PREFIX = "dv-gestor.cloud-baseline.v1.";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/;
-const INVITE_CODE_PATTERN = /^[0-9a-f]{32}$/;
+const INVITE_CODE_PATTERN = /^[a-z0-9#$%&]{6}$/;
 const config = window.DV_GESTOR_CONFIG || {};
 const hasCloudSettings = Boolean(config.supabaseUrl || config.supabaseAnonKey);
 const cloudSettingsValid =
@@ -827,11 +827,11 @@ function authEmailForUsername(username) {
 }
 
 function normalizeInviteCode(value) {
-  return value.trim().replace(/-/g, "").toLowerCase();
+  return value.trim().toLowerCase();
 }
 
 function formatInviteCode(code) {
-  return code.match(/.{1,4}/g).join("-");
+  return code;
 }
 
 function mapRemoteClient(row) {
@@ -1410,7 +1410,7 @@ async function submitAuth(event) {
     if (authMode === "sign-up") {
       const inviteCode = normalizeInviteCode(authForm.elements.workspaceInviteCode.value);
       if (inviteCode && !INVITE_CODE_PATTERN.test(inviteCode)) {
-        authError.textContent = "El código debe contener los 32 caracteres que te compartió el responsable del taller.";
+        authError.textContent = "El código debe tener 6 caracteres: letras minúsculas, números o los símbolos # $ % &.";
         return;
       }
 
@@ -1463,7 +1463,7 @@ async function submitWorkspaceJoin() {
   authJoinError.textContent = "";
   const inviteCode = normalizeInviteCode(authJoinCode.value);
   if (!INVITE_CODE_PATTERN.test(inviteCode)) {
-    authJoinError.textContent = "El código debe contener los 32 caracteres que te compartió el responsable del taller.";
+    authJoinError.textContent = "El código debe tener 6 caracteres: letras minúsculas, números o los símbolos # $ % &.";
     return;
   }
 
