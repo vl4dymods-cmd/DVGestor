@@ -1,0 +1,50 @@
+{
+  "name": "dv-gestor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación de gestión para talleres mecánicos.",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "prepare:native": "node scripts/prepare-native.js",
+    "build:windows": "npm run prepare:native && electron-builder --win portable",
+    "android:add": "npm run prepare:native && cap add android",
+    "android:sync": "npm run prepare:native && cap sync android",
+    "build:android": "npm run android:sync && node scripts/build-android.js"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  },
+  "overrides": {
+    "tar": "8.1.2"
+  },
+  "build": {
+    "appId": "com.dvgestor.app",
+    "productName": "D y V Gestor",
+    "directories": {
+      "output": "compilaciones/windows"
+    },
+    "files": [
+      "electron-main.js",
+      "index.html",
+      "styles.css",
+      "app.js",
+      "supabase-config.js"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "D-y-V-Gestor-${version}-Windows.exe"
+    }
+  }
+}

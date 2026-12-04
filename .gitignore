@@ -4,3 +4,8 @@ node_modules/
 .env.*
 *.log
 Thumbs.db
+native-web/
+compilaciones/
+android/.gradle/
+android/local.properties
+android/app/build/

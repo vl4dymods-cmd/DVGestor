@@ -1,0 +1,9 @@
+{
+  "appId": "com.dvgestor.app",
+  "appName": "D y V Gestor",
+  "webDir": "native-web",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
