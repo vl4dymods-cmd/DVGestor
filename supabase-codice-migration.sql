@@ -14,11 +14,13 @@ create table if not exists public.codice_cards (
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (id, workspace_id),
-  unique (workspace_id, lower(brand_name), lower(model_name), model_year)
+  unique (id, workspace_id)
 );
 
 create index if not exists codice_cards_workspace_lookup_idx
+  on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
+
+create unique index if not exists codice_cards_unique_year_idx
   on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
 
 alter table public.codice_cards enable row level security;
