@@ -21,6 +21,11 @@ create table if not exists public.appointments (
 create index if not exists appointments_workspace_date_idx
   on public.appointments (workspace_id, appointment_date);
 
+alter table public.appointments
+  drop constraint if exists appointments_status_valid,
+  drop column if exists status,
+  drop column if exists closed_at;
+
 alter table public.appointments enable row level security;
 
 drop policy if exists "Members can view workspace appointments" on public.appointments;

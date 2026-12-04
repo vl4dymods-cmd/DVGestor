@@ -85,7 +85,7 @@ create table if not exists public.vehicle_models (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   brand_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 60),
-  model_year smallint,
+  model_year smallint check (model_year is null or model_year between 1886 and 2200),
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   unique (id, workspace_id, brand_id),
@@ -116,7 +116,6 @@ create table if not exists public.vehicles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, workspace_id),
-  unique (workspace_id, license_plate),
   constraint vehicles_client_workspace_fk
     foreign key (client_id, workspace_id)
     references public.clients (id, workspace_id)
@@ -233,7 +232,7 @@ create table if not exists public.stock_items (
   description text not null default '',
   quantity integer not null default 0 check (quantity >= 0),
   minimum_quantity integer not null default 0 check (minimum_quantity >= 0),
-  price numeric(12,2),
+  price numeric(12,2) check (price is null or price >= 0),
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -245,8 +244,7 @@ alter table public.stock_items add column if not exists price numeric(12,2);
 create unique index if not exists stock_items_workspace_name_unique
   on public.stock_items (workspace_id, lower(name));
 
-create index if not exists stock_items_workspace_quantity_idx
-  on public.stock_items (workspace_id, quantity);
+drop index if exists public.stock_items_workspace_quantity_idx;
 
 create table if not exists public.codice_cards (
   id uuid primary key default gen_random_uuid(),
@@ -261,16 +259,10 @@ create table if not exists public.codice_cards (
   unique (id, workspace_id)
 );
 
-create index if not exists codice_cards_workspace_lookup_idx
-  on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
+drop index if exists public.codice_cards_workspace_lookup_idx;
 
 create unique index if not exists codice_cards_unique_year_idx
   on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
-
-drop trigger if exists stock_items_set_updated_at on public.stock_items;
-create trigger stock_items_set_updated_at
-  before update on public.stock_items
-  for each row execute function public.set_updated_at();
 
 create table if not exists public.appointments (
   id uuid primary key default gen_random_uuid(),
@@ -479,6 +471,16 @@ create trigger clients_set_updated_at
 drop trigger if exists vehicles_set_updated_at on public.vehicles;
 create trigger vehicles_set_updated_at
   before update on public.vehicles
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists stock_items_set_updated_at on public.stock_items;
+create trigger stock_items_set_updated_at
+  before update on public.stock_items
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists codice_cards_set_updated_at on public.codice_cards;
+create trigger codice_cards_set_updated_at
+  before update on public.codice_cards
   for each row execute function public.set_updated_at();
 
 alter table public.workspaces enable row level security;

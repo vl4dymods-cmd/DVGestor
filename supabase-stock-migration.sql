@@ -14,11 +14,51 @@ create table if not exists public.stock_items (
 
 alter table public.stock_items add column if not exists price numeric(12,2);
 
+alter table public.stock_items
+  alter column price type numeric(12,2)
+  using price::numeric(12,2);
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.stock_items'::regclass and conname = 'stock_items_name_check'
+  ) then
+    alter table public.stock_items
+      add constraint stock_items_name_check
+      check (length(trim(name)) between 1 and 100);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.stock_items'::regclass and conname = 'stock_items_quantity_check'
+  ) then
+    alter table public.stock_items
+      add constraint stock_items_quantity_check check (quantity >= 0);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.stock_items'::regclass and conname = 'stock_items_minimum_quantity_check'
+  ) then
+    alter table public.stock_items
+      add constraint stock_items_minimum_quantity_check check (minimum_quantity >= 0);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.stock_items'::regclass and conname = 'stock_items_price_check'
+  ) then
+    alter table public.stock_items
+      add constraint stock_items_price_check check (price is null or price >= 0);
+  end if;
+end;
+$$;
+
 create unique index if not exists stock_items_workspace_name_unique
   on public.stock_items (workspace_id, lower(name));
 
-create index if not exists stock_items_workspace_quantity_idx
-  on public.stock_items (workspace_id, quantity);
+drop index if exists public.stock_items_workspace_quantity_idx;
 
 alter table public.stock_items enable row level security;
 

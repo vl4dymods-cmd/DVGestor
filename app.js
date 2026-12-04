@@ -1441,9 +1441,6 @@ async function loadWorkspace(session) {
   appointments = [];
   stockItems = [];
   codiceCards = [];
-  codiceCards = [];
-  codiceCards = [];
-  codiceCards = [];
   renderAll();
   setConnectionStatus("Conectando con la base del taller…", "offline");
   updateAuthButton();
@@ -1526,6 +1523,7 @@ async function activateSession(session) {
     vehicles = [];
     appointments = [];
     stockItems = [];
+    codiceCards = [];
     document.querySelector(".profile-details strong").textContent = "Mi taller";
     renderAll();
     setConnectionStatus("Inicia sesión para sincronizar este dispositivo", "offline");
@@ -1555,6 +1553,7 @@ async function activateSession(session) {
     vehicles = [];
     appointments = [];
     stockItems = [];
+    codiceCards = [];
     renderAll();
     setConnectionStatus("No se pudo conectar · revisa la configuración", "offline");
     updateAuthButton();

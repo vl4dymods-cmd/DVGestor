@@ -17,13 +17,48 @@ create table if not exists public.codice_cards (
   unique (id, workspace_id)
 );
 
-create index if not exists codice_cards_workspace_lookup_idx
-  on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
+drop index if exists public.codice_cards_workspace_lookup_idx;
 
 create unique index if not exists codice_cards_unique_year_idx
   on public.codice_cards (workspace_id, lower(brand_name), lower(model_name), model_year);
 
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.codice_cards'::regclass and conname = 'codice_cards_brand_name_check'
+  ) then
+    alter table public.codice_cards
+      add constraint codice_cards_brand_name_check
+      check (length(trim(brand_name)) between 1 and 60);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.codice_cards'::regclass and conname = 'codice_cards_model_name_check'
+  ) then
+    alter table public.codice_cards
+      add constraint codice_cards_model_name_check
+      check (length(trim(model_name)) between 1 and 60);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.codice_cards'::regclass and conname = 'codice_cards_model_year_check'
+  ) then
+    alter table public.codice_cards
+      add constraint codice_cards_model_year_check
+      check (model_year between 1886 and 2200);
+  end if;
+end;
+$$;
+
 alter table public.codice_cards enable row level security;
+
+drop trigger if exists codice_cards_set_updated_at on public.codice_cards;
+create trigger codice_cards_set_updated_at
+  before update on public.codice_cards
+  for each row execute function public.set_updated_at();
 
 drop policy if exists "Members can view workspace codice cards" on public.codice_cards;
 create policy "Members can view workspace codice cards"
