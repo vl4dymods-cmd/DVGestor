@@ -133,8 +133,8 @@
                   <span class="module-status available">Disponible</span>
                 </span>
                 <strong>Códice</strong>
-                <span class="home-module-description">Consulta y registra códigos originales y alternativos de repuestos por vehículo.</span>
-                <span class="home-module-footer"><span><strong id="home-codice-total">0</strong> vehículos registrados</span><span class="module-arrow" aria-hidden="true">→</span></span>
+                <span class="home-module-description">Consulta y registra códigos originales y alternativos por marca, modelo y año.</span>
+                <span class="home-module-footer"><span><strong id="home-codice-total">0</strong> tarjetas creadas</span><span class="module-arrow" aria-hidden="true">→</span></span>
               </button>
               <button class="home-module-card" type="button" data-home-page="appointments">
                 <span class="home-module-top">
@@ -249,10 +249,6 @@
             </section>
 
             <section class="stats-grid vehicle-stats" aria-label="Resumen de vehículos">
-              <article class="stat-card">
-                <div class="stat-top"><span class="stat-icon car-icon"><svg viewBox="0 0 24 24"><path d="m3 13 2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v5h-2v-2H5v2H3v-5Zm2 0h14l-1.6-4H6.6L5 13Z"/></svg></span><span class="stat-label">VEHÍCULOS REGISTRADOS</span></div>
-                <div class="stat-bottom"><strong id="vehicle-page-total">0</strong><span class="stat-note">unidades de clientes</span></div>
-              </article>
               <article class="stat-card">
                 <div class="stat-top"><span class="stat-icon people-icon"><svg viewBox="0 0 24 24"><path d="M4 20V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15H4Zm0 0h16M8 7h8M8 11h8m-8 4h5"/></svg></span><span class="stat-label">MARCAS</span></div>
                 <div class="stat-bottom"><strong id="brand-total">0</strong><span class="stat-note">en tu catálogo</span></div>
@@ -397,22 +393,23 @@
             <section class="clients-panel" aria-labelledby="codice-list-title">
               <div class="panel-heading">
                 <div>
-                  <div class="title-with-count"><h2 id="codice-list-title">Vehículos disponibles</h2><span class="heading-count" id="codice-heading-count">0</span></div>
-                  <p>Marca, modelo, año y patente para identificar cada registro.</p>
+                  <div class="title-with-count"><h2 id="codice-list-title">Catálogo Códice</h2><span class="heading-count" id="codice-heading-count">0</span></div>
+                  <p>Tarjetas por marca, modelo y año.</p>
                 </div>
+                <button class="button button-primary panel-add" id="add-codice-card" type="button">Agregar tarjeta</button>
               </div>
               <div class="table-toolbar">
                 <label class="search-box">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.8"/><path d="m13 13 4 4"/></svg>
-                  <input id="codice-search" type="search" placeholder="Buscar por marca, modelo, año o patente..." autocomplete="off">
+                  <input id="codice-search" type="search" placeholder="Buscar por marca, modelo o año..." autocomplete="off">
                 </label>
                 <span class="results-label" id="codice-results-label">0 vehículos</span>
               </div>
               <div class="table-wrap">
                 <div class="codice-grid" id="codice-grid"></div>
                 <div class="empty-state" id="codice-empty-state">
-                  <h3>No hay vehículos registrados</h3>
-                  <p>Primero agrega un vehículo para administrar sus códigos de repuestos.</p>
+                  <h3>No hay tarjetas Códice</h3>
+                  <p>Crea una tarjeta con marca, modelo y año.</p>
                 </div>
               </div>
             </section>
@@ -691,6 +688,30 @@
       </form>
     </dialog>
 
+    <dialog class="client-dialog compact-dialog" id="codice-card-dialog" aria-labelledby="codice-card-dialog-title">
+      <form id="codice-card-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="codice-card-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">NUEVA TARJETA CÓDICE</p>
+          <h2 id="codice-card-dialog-title">Marca, modelo y año</h2>
+          <p class="dialog-description">Crea una ficha independiente para guardar códigos de repuestos.</p>
+        </div>
+        <div class="dialog-fields">
+          <label for="codice-card-brand">Marca <span>*</span></label>
+          <select id="codice-card-brand" name="brandId" required></select>
+          <label for="codice-card-model">Modelo <span>*</span></label>
+          <select id="codice-card-model" name="modelId" required></select>
+          <label for="codice-card-year">Año <span>*</span></label>
+          <input id="codice-card-year" name="year" type="number" min="1886" max="2200" placeholder="Ej. 2020" required>
+          <p class="form-error" id="codice-card-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="codice-card-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit" id="save-codice-card">Crear tarjeta</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="client-dialog codice-dialog" id="codice-dialog" aria-labelledby="codice-dialog-title">
       <div class="dialog-header">
         <button class="dialog-close" type="button" data-close-dialog="codice-dialog" aria-label="Cerrar">×</button>
@@ -792,6 +813,8 @@
           <select id="model-brand" name="brandId" required></select>
           <label for="model-name">Nombre del modelo <span>*</span></label>
           <input id="model-name" name="name" type="text" maxlength="60" placeholder="Ej. Hilux" required>
+          <label for="model-year">Año <span>*</span></label>
+          <input id="model-year" name="year" type="number" min="1886" max="2200" placeholder="Ej. 2020" required>
           <p class="form-error" id="model-error" role="alert"></p>
         </div>
         <div class="dialog-actions">

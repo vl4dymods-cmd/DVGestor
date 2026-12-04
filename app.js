@@ -109,6 +109,11 @@ const codiceSearchInput = document.querySelector("#codice-search");
 const codiceEntryDialog = document.querySelector("#codice-entry-dialog");
 const codiceEntryForm = document.querySelector("#codice-entry-form");
 const codiceEntryError = document.querySelector("#codice-entry-error");
+const codiceCardDialog = document.querySelector("#codice-card-dialog");
+const codiceCardForm = document.querySelector("#codice-card-form");
+const codiceCardBrandSelect = document.querySelector("#codice-card-brand");
+const codiceCardModelSelect = document.querySelector("#codice-card-model");
+const codiceCardError = document.querySelector("#codice-card-error");
 
 let clients = [];
 let brands = [];
@@ -116,10 +121,12 @@ let models = [];
 let vehicles = [];
 let appointments = [];
 let stockItems = [];
+let codiceCards = [];
 let editingId = null;
 let editingVehicleId = null;
 let editingAppointmentId = null;
 let editingStockId = null;
+let editingCodiceCardId = null;
 let activeCodiceVehicleId = null;
 let editingCodiceEntryId = null;
 let activePage = "home";
@@ -141,6 +148,7 @@ let activeRecordVehicleId = null;
 let closingAppointmentId = null;
 let stockItemsSupported = false;
 let stockPriceSupported = false;
+let codiceCardsSupported = false;
 let presenceChannel = null;
 let connectedUsers = new Map();
 
@@ -183,7 +191,7 @@ function hasUnsavedCloudChanges() {
 }
 
 function currentState() {
-  return { clients, brands, models, vehicles, appointments, stockItems };
+  return { clients, brands, models, vehicles, appointments, stockItems, codiceCards };
 }
 
 function normalizeState(state) {
@@ -226,7 +234,7 @@ function createId() {
 }
 
 function emptyLocalState() {
-  return { clients: [], brands: [], models: [], vehicles: [], appointments: [], stockItems: [] };
+  return { clients: [], brands: [], models: [], vehicles: [], appointments: [], stockItems: [], codiceCards: [] };
 }
 
 function parseLocalState(rawState) {
@@ -276,6 +284,7 @@ function readLocalState(includeLegacy = true) {
 function writeLocalState(nextState) {
   try {
     nextState = { ...nextState, stockItems: nextState.stockItems || stockItems };
+    nextState = { ...nextState, codiceCards: nextState.codiceCards || codiceCards };
     window.localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(nextState));
     for (const key of LEGACY_CLIENT_KEYS) window.localStorage.removeItem(key);
     applyLocalState(nextState);
@@ -478,7 +487,6 @@ function renderVehiclePage() {
       .toLocaleLowerCase("es")
       .includes(query)
   );
-  document.querySelector("#vehicle-page-total").textContent = String(vehicles.length);
   document.querySelector("#vehicles-heading-count").textContent = String(vehicles.length);
   document.querySelector("#brand-total").textContent = String(brands.length);
   document.querySelector("#model-total").textContent = String(models.length);
@@ -535,7 +543,7 @@ function renderCatalog() {
     <div class="catalog-row"><strong>${escapeHtml(brand.name)}</strong><small>${models.filter((model) => model.brandId === brand.id).length} modelos</small></div>
   `).join("");
   document.querySelector("#model-list").innerHTML = sortedModels.map((model) => `
-    <div class="catalog-row"><strong>${escapeHtml(model.name)}</strong><small>${escapeHtml(getBrandName(model.brandId))}</small></div>
+    <div class="catalog-row"><strong>${escapeHtml(model.name)}${model.year ? ` · ${escapeHtml(String(model.year))}` : ""}</strong><small>${escapeHtml(getBrandName(model.brandId))}</small></div>
   `).join("");
   document.querySelector("#brand-empty").hidden = brands.length > 0;
   document.querySelector("#model-empty").hidden = models.length > 0;
@@ -684,6 +692,7 @@ function applyLocalState(state) {
   vehicles = state.vehicles;
   appointments = state.appointments;
   stockItems = state.stockItems || [];
+  codiceCards = state.codiceCards || [];
 }
 
 function canEditClients() {
@@ -879,7 +888,7 @@ function mapRemoteBrand(row) {
 }
 
 function mapRemoteModel(row) {
-  return { id: row.id, brandId: row.brand_id, name: row.name, createdAt: row.created_at };
+  return { id: row.id, brandId: row.brand_id, name: row.name, year: row.model_year || null, createdAt: row.created_at };
 }
 
 function mapRemoteVehicle(row) {
@@ -920,8 +929,20 @@ function mapRemoteStockItem(row) {
   };
 }
 
+function mapRemoteCodiceCard(row) {
+  return {
+    id: row.id,
+    brandName: row.brand_name,
+    modelName: row.model_name,
+    year: row.model_year,
+    entries: Array.isArray(row.entries) ? row.entries : [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 async function fetchRemoteState() {
-  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult] = await Promise.all([
+  let [clientResult, brandResult, modelResult, vehicleResult, appointmentResult] = await Promise.all([
     supabaseClient.from("clients")
       .select("id, first_name, last_name, phone, created_at, updated_at")
       .eq("workspace_id", workspaceId)
@@ -931,7 +952,7 @@ async function fetchRemoteState() {
       .eq("workspace_id", workspaceId)
       .order("name"),
     supabaseClient.from("vehicle_models")
-      .select("id, brand_id, name, created_at")
+      .select("id, brand_id, name, model_year, created_at")
       .eq("workspace_id", workspaceId)
       .order("name"),
     supabaseClient.from("vehicles")
@@ -943,6 +964,12 @@ async function fetchRemoteState() {
       .eq("workspace_id", workspaceId)
       .order("appointment_date"),
   ]);
+  if (modelResult.error && /column .*model_year.*does not exist|model_year.*does not exist|42703/i.test(`${modelResult.error.message || ""} ${modelResult.error.details || ""}`)) {
+    modelResult = await supabaseClient.from("vehicle_models")
+      .select("id, brand_id, name, created_at")
+      .eq("workspace_id", workspaceId)
+      .order("name");
+  }
   let stockResultCompatible = { data: [], error: null };
   let stockResult = await supabaseClient.from("stock_items")
     .select("id, name, description, quantity, minimum_quantity, price, created_at, updated_at")
@@ -968,7 +995,22 @@ async function fetchRemoteState() {
     stockItemsSupported = true;
     stockResultCompatible = stockResult;
   }
-  for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResultCompatible]) {
+  let codiceResult = await supabaseClient.from("codice_cards")
+    .select("id, brand_name, model_name, model_year, entries, created_at, updated_at")
+    .eq("workspace_id", workspaceId)
+    .order("model_year");
+  let codiceResultCompatible = codiceResult;
+  if (codiceResult.error) {
+    const missingCodiceTable =
+      codiceResult.error.code === "42P01" ||
+      /relation .*codice_cards.*does not exist|codice_cards/i.test(`${codiceResult.error.message || ""} ${codiceResult.error.details || ""}`);
+    if (!missingCodiceTable) throw codiceResult.error;
+    codiceCardsSupported = false;
+    codiceResultCompatible = { data: [], error: null };
+  } else {
+    codiceCardsSupported = true;
+  }
+  for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResultCompatible, codiceResultCompatible]) {
     if (result.error) throw result.error;
   }
   return normalizeState({
@@ -978,6 +1020,7 @@ async function fetchRemoteState() {
     vehicles: vehicleResult.data.map(mapRemoteVehicle),
     appointments: appointmentResult.data.map(mapRemoteAppointment),
     stockItems: stockResultCompatible.data.map(mapRemoteStockItem),
+    codiceCards: codiceResultCompatible.data.map(mapRemoteCodiceCard),
   });
 }
 
@@ -998,6 +1041,7 @@ function prepareLocalStateForCloud(state) {
   const { ids: vehicleIds, rows: savedVehicles } = mapLocalIds(state.vehicles);
   const { rows: savedAppointments } = mapLocalIds(state.appointments);
   const { rows: savedStockItems } = mapLocalIds(state.stockItems || []);
+  const { rows: savedCodiceCards } = mapLocalIds(state.codiceCards || []);
   return normalizeState({
     clients: savedClients,
     brands: savedBrands,
@@ -1014,6 +1058,7 @@ function prepareLocalStateForCloud(state) {
       vehicleId: vehicleIds.get(appointment.vehicleId) || appointment.vehicleId,
     })),
     stockItems: savedStockItems,
+    codiceCards: savedCodiceCards,
   });
 }
 
@@ -1088,6 +1133,7 @@ function reconcileLocalStateWithRemote(localState, remoteState) {
       };
     }),
     stockItems: localState.stockItems || remoteState.stockItems || [],
+    codiceCards: localState.codiceCards || remoteState.codiceCards || [],
   });
 }
 
@@ -1227,6 +1273,9 @@ async function saveCloudChanges() {
     if (!stockItemsSupported && workingState.stockItems.length) {
       throw new Error("La tabla stock_items todavía no existe en Supabase. Ejecuta supabase-stock-migration.sql y vuelve a cargar la nube.");
     }
+    if (!codiceCardsSupported && workingState.codiceCards.length) {
+      throw new Error("La tabla codice_cards todavía no existe en Supabase. Ejecuta supabase-codice-migration.sql y vuelve a cargar la nube.");
+    }
     const clientsToSave = changedRecords(cloudBaseline, workingState, "clients").map((client) => ({
       id: client.id,
       workspace_id: workspaceId,
@@ -1251,6 +1300,7 @@ async function saveCloudChanges() {
         workspace_id: workspaceId,
         brand_id: model.brandId,
         name: model.name.trim(),
+        model_year: model.year || null,
         created_at: model.createdAt || new Date().toISOString(),
       }));
     const vehiclesToSave = changedRecords(cloudBaseline, workingState, "vehicles").map((vehicle) => ({
@@ -1285,6 +1335,16 @@ async function saveCloudChanges() {
       created_at: item.createdAt || new Date().toISOString(),
       updated_at: item.updatedAt || new Date().toISOString(),
     }));
+    const codiceCardsToSave = changedRecords(cloudBaseline, workingState, "codiceCards").map((card) => ({
+      id: card.id,
+      workspace_id: workspaceId,
+      brand_name: card.brandName.trim(),
+      model_name: card.modelName.trim(),
+      model_year: card.year,
+      entries: card.entries || [],
+      created_at: card.createdAt || new Date().toISOString(),
+      updated_at: card.updatedAt || new Date().toISOString(),
+    }));
 
     await insertChangedRows("clients", clientsToSave, true);
     await insertChangedRows("vehicle_brands", brandsToSave);
@@ -1294,6 +1354,10 @@ async function saveCloudChanges() {
     if (stockItemsSupported) {
       await insertChangedRows("stock_items", stockItemsToSave, true);
       await deleteRemoteRows("stock_items", removedIds(cloudBaseline, workingState, "stockItems"));
+    }
+    if (codiceCardsSupported) {
+      await insertChangedRows("codice_cards", codiceCardsToSave, true);
+      await deleteRemoteRows("codice_cards", removedIds(cloudBaseline, workingState, "codiceCards"));
     }
     await deleteRemoteRows("appointments", removedIds(cloudBaseline, workingState, "appointments"));
     await deleteRemoteRows("vehicles", removedIds(cloudBaseline, workingState, "vehicles"));
@@ -1325,6 +1389,10 @@ async function loadWorkspace(session) {
   vehicles = [];
   appointments = [];
   stockItems = [];
+  codiceCards = [];
+  codiceCards = [];
+  codiceCards = [];
+  codiceCards = [];
   renderAll();
   setConnectionStatus("Conectando con la base del taller…", "offline");
   updateAuthButton();
@@ -1652,83 +1720,80 @@ function showVehicleList() {
   document.querySelector("#vehicle-catalog-panel").hidden = true;
 }
 
-function getVehicleCodiceEntries(vehicle) {
-  const technicalData = vehicle.technicalData || {};
-  return Array.isArray(technicalData.codiceEntries) ? technicalData.codiceEntries : [];
+function getCodiceCardEntries(card) {
+  return Array.isArray(card.entries) ? card.entries : [];
 }
 
 function renderCodice() {
   const query = codiceSearchInput.value.trim().toLocaleLowerCase("es");
-  const visibleVehicles = vehicles.filter((vehicle) => {
-    const vehicleText =
-      `${getBrandName(vehicle.brandId)} ${getModelName(vehicle.modelId)} ${vehicle.year || ""} ${vehicle.licensePlate}`;
-    return vehicleText.toLocaleLowerCase("es").includes(query);
+  const visibleCards = codiceCards.filter((card) => {
+    return `${card.brandName} ${card.modelName} ${card.year}`.toLocaleLowerCase("es").includes(query);
   });
-  document.querySelector("#codice-heading-count").textContent = String(vehicles.length);
-  document.querySelector("#codice-nav-count").textContent = String(vehicles.length);
-  document.querySelector("#home-codice-total").textContent = String(vehicles.length);
+  document.querySelector("#codice-heading-count").textContent = String(codiceCards.length);
+  document.querySelector("#codice-nav-count").textContent = String(codiceCards.length);
+  document.querySelector("#home-codice-total").textContent = String(codiceCards.length);
   document.querySelector("#codice-results-label").textContent =
-    `${visibleVehicles.length} ${visibleVehicles.length === 1 ? "vehículo" : "vehículos"}`;
+    `${visibleCards.length} ${visibleCards.length === 1 ? "tarjeta" : "tarjetas"}`;
 
-  codiceGrid.innerHTML = visibleVehicles.map((vehicle) => {
-    const entries = getVehicleCodiceEntries(vehicle);
+  codiceGrid.innerHTML = visibleCards.map((card) => {
+    const entries = getCodiceCardEntries(card);
     return `
       <article class="codice-card">
         <div class="codice-card-heading">
-          <span class="codice-card-avatar">${escapeHtml(getInitials(getBrandName(vehicle.brandId), getModelName(vehicle.modelId)))}</span>
+          <span class="codice-card-avatar">${escapeHtml(getInitials(card.brandName, card.modelName))}</span>
           <div>
-            <strong>${escapeHtml(getVehicleTitle(vehicle))}</strong>
-            <small>${vehicle.year ? escapeHtml(String(vehicle.year)) : "Año no especificado"}</small>
+            <strong>${escapeHtml(card.brandName)} ${escapeHtml(card.modelName)}</strong>
+            <small>Año ${escapeHtml(String(card.year))}</small>
           </div>
         </div>
         <div class="codice-card-meta">
-          <span><small>PATENTE</small><strong>${escapeHtml(vehicle.licensePlate)}</strong></span>
           <span><small>CÓDIGOS</small><strong>${entries.length}</strong></span>
         </div>
-        <button class="button button-outline codice-open" type="button" data-codice-vehicle-id="${escapeHtml(vehicle.id)}">
+        <button class="button button-outline codice-open" type="button" data-codice-card-id="${escapeHtml(card.id)}">
           Abrir Códice
         </button>
+        <button class="icon-button codice-delete" type="button" data-codice-card-action="delete" data-id="${escapeHtml(card.id)}" aria-label="Eliminar tarjeta Códice" title="Eliminar tarjeta">×</button>
       </article>
     `;
   }).join("");
 
-  const empty = visibleVehicles.length === 0;
+  const empty = visibleCards.length === 0;
   document.querySelector("#codice-empty-state").classList.toggle("visible", empty);
   codiceGrid.hidden = empty;
   if (empty) {
     const title = document.querySelector("#codice-empty-state h3");
     const copy = document.querySelector("#codice-empty-state p");
-    if (vehicles.length > 0) {
+    if (codiceCards.length > 0) {
       title.textContent = "No encontramos coincidencias";
-      copy.textContent = "Prueba con otra marca, modelo, año o patente.";
+      copy.textContent = "Prueba con otra marca, modelo o año.";
     } else {
-      title.textContent = "No hay vehículos registrados";
-      copy.textContent = "Primero agrega un vehículo para administrar sus códigos.";
+      title.textContent = "No hay tarjetas Códice";
+      copy.textContent = "Crea una tarjeta con marca, modelo y año.";
     }
   }
 }
 
-function openCodiceVehicle(vehicleId) {
-  const vehicle = vehicles.find((item) => item.id === vehicleId);
-  if (!vehicle) return;
+function openCodiceCard(cardId) {
+  const card = codiceCards.find((item) => item.id === cardId);
+  if (!card) return;
   if (!canEditData()) {
     showToast("Inicia sesión para consultar o modificar Códice.", true);
     if (supabaseClient && !workspaceId) openAuthDialog();
     return;
   }
-  activeCodiceVehicleId = vehicleId;
+  activeCodiceVehicleId = cardId;
   document.querySelector("#codice-dialog-title").textContent =
-    `${getVehicleTitle(vehicle)}${vehicle.year ? ` · ${vehicle.year}` : ""}`;
+    `${card.brandName} ${card.modelName} · ${card.year}`;
   document.querySelector("#codice-dialog-description").textContent =
-    `Patente ${vehicle.licensePlate}`;
+    "Códigos originales y alternativos de repuestos";
   renderCodiceEntries();
   codiceDialog.showModal();
 }
 
 function renderCodiceEntries() {
-  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
-  if (!vehicle) return;
-  const entries = getVehicleCodiceEntries(vehicle)
+  const card = codiceCards.find((item) => item.id === activeCodiceVehicleId);
+  if (!card) return;
+  const entries = getCodiceCardEntries(card)
     .slice()
     .sort((first, second) =>
       first.partName.localeCompare(second.partName, "es") ||
@@ -1751,12 +1816,101 @@ function renderCodiceEntries() {
         </div>
       </article>
     `).join("")
-    : '<div class="codice-entry-empty">Todavía no hay códigos registrados para este vehículo.</div>';
+    : '<div class="codice-entry-empty">Todavía no hay códigos registrados para esta tarjeta.</div>';
 }
 
+function populateCodiceCardModels(brandId, selectedModelId = "", selectedYear = "") {
+  const availableModels = models
+    .filter((model) => model.brandId === brandId)
+    .sort((first, second) => first.name.localeCompare(second.name, "es") || (first.year || 0) - (second.year || 0));
+  populateSelect(
+    codiceCardModelSelect,
+    availableModels.map((model) => ({
+      id: model.id,
+      label: `${model.name}${model.year ? ` · ${model.year}` : ""}`,
+    })),
+    "Selecciona un modelo",
+    selectedModelId
+  );
+  const selectedModel = availableModels.find((model) => model.id === (selectedModelId || codiceCardModelSelect.value));
+  if (selectedModel) {
+    codiceCardForm.elements.year.value = selectedYear || selectedModel.year || "";
+  }
+}
+
+function openCodiceCardDialog() {
+  if (!canEditData()) {
+    showToast("Inicia sesión para crear tarjetas Códice.", true);
+    if (supabaseClient && !workspaceId) openAuthDialog();
+    return;
+  }
+  codiceCardForm.reset();
+  codiceCardError.textContent = "";
+  const sortedBrands = [...brands].sort((first, second) => first.name.localeCompare(second.name, "es"));
+  populateSelect(codiceCardBrandSelect, sortedBrands.map((brand) => ({
+    id: brand.id,
+    label: brand.name,
+  })), "Selecciona una marca");
+  populateSelect(codiceCardModelSelect, [], "Selecciona una marca primero");
+  codiceCardDialog.showModal();
+  codiceCardBrandSelect.focus();
+}
+
+codiceCardBrandSelect.addEventListener("change", () => {
+  populateCodiceCardModels(codiceCardBrandSelect.value);
+});
+
+codiceCardModelSelect.addEventListener("change", () => {
+  const model = models.find((item) => item.id === codiceCardModelSelect.value);
+  if (model) codiceCardForm.elements.year.value = model.year || "";
+});
+
+codiceCardForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const brand = brands.find((item) => item.id === codiceCardBrandSelect.value);
+  const model = models.find((item) => item.id === codiceCardModelSelect.value);
+  const year = Number(codiceCardForm.elements.year.value);
+  if (!brand || !model || !Number.isInteger(year) || year < 1886 || year > 2200) {
+    codiceCardError.textContent = "Selecciona marca, modelo y un año válido.";
+    return;
+  }
+  const duplicate = codiceCards.some((card) =>
+    card.brandName.toLocaleLowerCase("es") === brand.name.toLocaleLowerCase("es") &&
+    card.modelName.toLocaleLowerCase("es") === model.name.toLocaleLowerCase("es") &&
+    Number(card.year) === year
+  );
+  if (duplicate) {
+    codiceCardError.textContent = "Ya existe una tarjeta Códice para esta marca, modelo y año.";
+    return;
+  }
+  const now = new Date().toISOString();
+  const card = {
+    id: createId(),
+    brandName: brand.name,
+    modelName: model.name,
+    year,
+    entries: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (writeLocalState({
+    clients,
+    brands,
+    models,
+    vehicles,
+    appointments,
+    stockItems,
+    codiceCards: [card, ...codiceCards],
+  })) {
+    codiceCardDialog.close();
+    renderCodice();
+    showToast(`Tarjeta Códice creada.${localSaveNote()}`);
+  }
+});
+
 function openCodiceEntryDialog(entry = null) {
-  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
-  if (!vehicle) return;
+  const card = codiceCards.find((item) => item.id === activeCodiceVehicleId);
+  if (!card) return;
   editingCodiceEntryId = entry ? entry.id : null;
   codiceEntryForm.reset();
   codiceEntryError.textContent = "";
@@ -1765,7 +1919,7 @@ function openCodiceEntryDialog(entry = null) {
   document.querySelector("#save-codice-entry").textContent =
     entry ? "Guardar cambios" : "Guardar código";
   document.querySelector("#codice-entry-description").textContent =
-    `${getVehicleTitle(vehicle)}${vehicle.year ? ` · ${vehicle.year}` : ""} · ${vehicle.licensePlate}`;
+    `${card.brandName} ${card.modelName} · ${card.year}`;
   if (entry) {
     codiceEntryForm.elements.partName.value = entry.partName;
     codiceEntryForm.elements.originalCode.value = entry.originalCode;
@@ -1778,9 +1932,9 @@ function openCodiceEntryDialog(entry = null) {
 
 codiceEntryForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
-  if (!vehicle) {
-    codiceEntryError.textContent = "Selecciona un vehículo válido.";
+  const card = codiceCards.find((item) => item.id === activeCodiceVehicleId);
+  if (!card) {
+    codiceEntryError.textContent = "Selecciona una tarjeta Códice válida.";
     return;
   }
   const partName = codiceEntryForm.elements.partName.value.trim();
@@ -1792,7 +1946,7 @@ codiceEntryForm.addEventListener("submit", (event) => {
     return;
   }
 
-  const entries = getVehicleCodiceEntries(vehicle);
+  const entries = getCodiceCardEntries(card);
   const now = new Date().toISOString();
   const entry = {
     id: editingCodiceEntryId || createId(),
@@ -1806,16 +1960,10 @@ codiceEntryForm.addEventListener("submit", (event) => {
   const nextEntries = editingCodiceEntryId
     ? entries.map((item) => item.id === editingCodiceEntryId ? entry : item)
     : [entry, ...entries];
-  const nextVehicles = vehicles.map((item) =>
-    item.id === vehicle.id
-      ? {
-          ...item,
-          technicalData: { ...(item.technicalData || {}), codiceEntries: nextEntries },
-          updatedAt: now,
-        }
-      : item
+  const nextCards = codiceCards.map((item) =>
+    item.id === card.id ? { ...item, entries: nextEntries, updatedAt: now } : item
   );
-  if (writeLocalState({ clients, brands, models, vehicles: nextVehicles, appointments, stockItems })) {
+  if (writeLocalState({ clients, brands, models, vehicles, appointments, stockItems, codiceCards: nextCards })) {
     codiceEntryDialog.close();
     const wasEditing = Boolean(editingCodiceEntryId);
     editingCodiceEntryId = null;
@@ -2170,15 +2318,17 @@ async function saveBrand(name) {
   }
 }
 
-async function saveModel(brandId, name) {
+async function saveModel(brandId, name, year) {
   const duplicate = models.some((model) =>
-    model.brandId === brandId && model.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es")
+    model.brandId === brandId &&
+    model.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es") &&
+    Number(model.year) === year
   );
   if (duplicate) {
-    modelError.textContent = "Ese modelo ya está registrado para esta marca.";
+    modelError.textContent = "Ese modelo ya está registrado para esta marca y año.";
     return;
   }
-  const model = { id: createId(), brandId, name, createdAt: new Date().toISOString() };
+  const model = { id: createId(), brandId, name, year, createdAt: new Date().toISOString() };
   if (writeLocalState({ clients, brands, models: [model, ...models], vehicles, appointments })) {
     modelDialog.close();
     showToast(`Modelo agregado al catálogo.${localSaveNote()}`);
@@ -2687,15 +2837,20 @@ modelForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const brandId = modelForm.elements.brandId.value;
   const name = modelForm.elements.name.value.trim();
-  if (!brands.some((brand) => brand.id === brandId) || !name) {
-    modelError.textContent = "Selecciona una marca y escribe el nombre del modelo.";
+  const year = Number(modelForm.elements.year.value);
+  if (!brands.some((brand) => brand.id === brandId) || !name || !Number.isInteger(year)) {
+    modelError.textContent = "Selecciona una marca, escribe el modelo e indica el año.";
+    return;
+  }
+  if (year < 1886 || year > 2200) {
+    modelError.textContent = "Ingresa un año válido entre 1886 y 2200.";
     return;
   }
   if (!canEditData()) {
     modelError.textContent = "Inicia sesión para guardar en el catálogo.";
     return;
   }
-  await saveModel(brandId, name);
+  await saveModel(brandId, name, year);
 });
 
 document.addEventListener("keydown", (event) => {
@@ -2732,16 +2887,36 @@ document.querySelector("#home-open-calendar").addEventListener("click", () => se
 document.querySelector("#home-open-stock").addEventListener("click", () => setActivePage("stock"));
 codiceSearchInput.addEventListener("input", renderCodice);
 codiceGrid.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-codice-vehicle-id]");
-  if (button) openCodiceVehicle(button.dataset.codiceVehicleId);
+  const deleteButton = event.target.closest("[data-codice-card-action='delete']");
+  if (deleteButton) {
+    const card = codiceCards.find((item) => item.id === deleteButton.dataset.id);
+    if (!card) return;
+    if (!window.confirm(`¿Eliminar la tarjeta Códice de ${card.brandName} ${card.modelName} ${card.year}?`)) return;
+    if (writeLocalState({
+      clients,
+      brands,
+      models,
+      vehicles,
+      appointments,
+      stockItems,
+      codiceCards: codiceCards.filter((item) => item.id !== card.id),
+    })) {
+      renderCodice();
+      showToast(`Tarjeta Códice eliminada.${localSaveNote()}`);
+    }
+    return;
+  }
+  const button = event.target.closest("[data-codice-card-id]");
+  if (button) openCodiceCard(button.dataset.codiceCardId);
 });
+document.querySelector("#add-codice-card").addEventListener("click", openCodiceCardDialog);
 document.querySelector("#add-codice-entry").addEventListener("click", () => openCodiceEntryDialog());
 document.querySelector("#codice-entry-list").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-codice-entry-action]");
   if (!button) return;
-  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
-  if (!vehicle) return;
-  const entries = getVehicleCodiceEntries(vehicle);
+  const card = codiceCards.find((item) => item.id === activeCodiceVehicleId);
+  if (!card) return;
+  const entries = getCodiceCardEntries(card);
   const entry = entries.find((item) => item.id === button.dataset.id);
   if (!entry) return;
   if (button.dataset.codiceEntryAction === "edit") {
@@ -2749,19 +2924,12 @@ document.querySelector("#codice-entry-list").addEventListener("click", (event) =
   } else if (button.dataset.codiceEntryAction === "delete") {
     if (!window.confirm(`¿Eliminar el código registrado para "${entry.partName}"?`)) return;
     const now = new Date().toISOString();
-    const nextVehicles = vehicles.map((item) =>
-      item.id === vehicle.id
-        ? {
-            ...item,
-            technicalData: {
-              ...(item.technicalData || {}),
-              codiceEntries: entries.filter((current) => current.id !== entry.id),
-            },
-            updatedAt: now,
-          }
+    const nextCards = codiceCards.map((item) =>
+      item.id === card.id
+        ? { ...item, entries: entries.filter((current) => current.id !== entry.id), updatedAt: now }
         : item
     );
-    if (writeLocalState({ clients, brands, models, vehicles: nextVehicles, appointments, stockItems })) {
+    if (writeLocalState({ clients, brands, models, vehicles, appointments, stockItems, codiceCards: nextCards })) {
       renderCodiceEntries();
       renderCodice();
       showToast(`Código eliminado.${localSaveNote()}`);
@@ -2880,7 +3048,7 @@ document.querySelector("#vehicle-catalog-link").addEventListener("click", () => 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => closeDialogById(button.dataset.closeDialog));
 });
-for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, stockDialog, codiceDialog, codiceEntryDialog, brandDialog, modelDialog]) {
+for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, stockDialog, codiceCardDialog, codiceDialog, codiceEntryDialog, brandDialog, modelDialog]) {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });
