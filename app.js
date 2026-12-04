@@ -2135,7 +2135,10 @@ function populateVehicleModels(brandId, selectedModelId = "") {
   const availableModels = models
     .filter((model) => model.brandId === brandId)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
-  populateSelect(vehicleModelSelect, availableModels.map((model) => ({ id: model.id, label: model.name })), "Selecciona un modelo", selectedModelId);
+  populateSelect(vehicleModelSelect, availableModels.map((model) => ({
+    id: model.id,
+    label: `${model.name}${model.year ? ` · ${model.year}` : ""}`,
+  })), "Selecciona un modelo", selectedModelId);
   vehicleModelSelect.disabled = availableModels.length === 0;
   if (availableModels.length === 0) {
     vehicleModelSelect.innerHTML = '<option value="">Esta marca todavía no tiene modelos</option>';
@@ -2154,7 +2157,6 @@ function populateVehicleForm(vehicle = null, clientId = "") {
     id: client.id,
     label: `${client.firstName} ${client.lastName}`,
   })), "Selecciona un cliente", clientId || (vehicle ? vehicle.clientId : ""));
-  vehicleForm.elements.year.value = vehicle && vehicle.year ? vehicle.year : "";
   vehicleForm.elements.licensePlate.value = vehicle ? vehicle.licensePlate : "";
 }
 
@@ -2830,7 +2832,6 @@ vehicleForm.addEventListener("submit", async (event) => {
   const brandId = vehicleBrandSelect.value;
   const modelId = vehicleModelSelect.value;
   const clientId = vehicleClientSelect.value;
-  const year = Number(vehicleForm.elements.year.value);
   const licensePlate = vehicleForm.elements.licensePlate.value.trim().toLocaleUpperCase("es");
   const brand = brands.find((item) => item.id === brandId);
   const model = models.find((item) => item.id === modelId && item.brandId === brandId);
@@ -2840,8 +2841,8 @@ vehicleForm.addEventListener("submit", async (event) => {
     vehicleError.textContent = "Selecciona una marca, un modelo y el cliente propietario.";
     return;
   }
-  if (!Number.isInteger(year) || year < 1886 || year > 2200) {
-    vehicleError.textContent = "Ingresa un año válido entre 1886 y 2200.";
+  if (!Number.isInteger(model.year) || model.year < 1886 || model.year > 2200) {
+    vehicleError.textContent = "El modelo seleccionado no tiene un año válido. Actualízalo en Marcas y modelos.";
     return;
   }
   if (!licensePlate) {
@@ -2867,7 +2868,7 @@ vehicleForm.addEventListener("submit", async (event) => {
     clientId,
     brandId,
     modelId,
-    year,
+    year: model.year,
     licensePlate,
     technicalData: existingVehicle ? existingVehicle.technicalData || {} : {},
     createdAt: existingVehicle ? existingVehicle.createdAt : now,
