@@ -320,6 +320,7 @@ td { height: 59px; padding: 8px 16px; border-top: 1px solid #f0f2f5; color: #657
 .catalog-card-heading p { margin: 4px 0 0; color: #9aa4b2; font-size: 9px; }
 .catalog-list { max-height: 280px; overflow-y: auto; }
 .catalog-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 43px; padding: 8px 15px; border-bottom: 1px solid #f0f2f5; color: #526075; font-size: 10px; }
+.catalog-row > div { display: grid; min-width: 0; gap: 3px; }
 .catalog-row:last-child { border-bottom: 0; }
 .catalog-row small { color: #9aa4b2; font-size: 9px; }
 .catalog-empty { margin: 0; padding: 19px 15px; color: #9aa4b2; font-size: 10px; text-align: center; }

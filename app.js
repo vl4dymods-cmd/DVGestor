@@ -540,10 +540,16 @@ function renderCatalog() {
   document.querySelector("#brands-count").textContent = `${brands.length} ${brands.length === 1 ? "marca registrada" : "marcas registradas"}`;
   document.querySelector("#models-count").textContent = `${models.length} ${models.length === 1 ? "modelo registrado" : "modelos registrados"}`;
   document.querySelector("#brand-list").innerHTML = sortedBrands.map((brand) => `
-    <div class="catalog-row"><strong>${escapeHtml(brand.name)}</strong><small>${models.filter((model) => model.brandId === brand.id).length} modelos</small></div>
+    <div class="catalog-row">
+      <div><strong>${escapeHtml(brand.name)}</strong><small>${models.filter((model) => model.brandId === brand.id).length} modelos</small></div>
+      <button class="icon-button delete" type="button" data-catalog-action="delete-brand" data-id="${escapeHtml(brand.id)}" aria-label="Eliminar marca ${escapeHtml(brand.name)}" title="Eliminar marca">×</button>
+    </div>
   `).join("");
   document.querySelector("#model-list").innerHTML = sortedModels.map((model) => `
-    <div class="catalog-row"><strong>${escapeHtml(model.name)}${model.year ? ` · ${escapeHtml(String(model.year))}` : ""}</strong><small>${escapeHtml(getBrandName(model.brandId))}</small></div>
+    <div class="catalog-row">
+      <div><strong>${escapeHtml(model.name)}${model.year ? ` · ${escapeHtml(String(model.year))}` : ""}</strong><small>${escapeHtml(getBrandName(model.brandId))}</small></div>
+      <button class="icon-button delete" type="button" data-catalog-action="delete-model" data-id="${escapeHtml(model.id)}" aria-label="Eliminar modelo ${escapeHtml(model.name)}" title="Eliminar modelo">×</button>
+    </div>
   `).join("");
   document.querySelector("#brand-empty").hidden = brands.length > 0;
   document.querySelector("#model-empty").hidden = models.length > 0;
@@ -1359,6 +1365,8 @@ async function saveCloudChanges() {
       await insertChangedRows("codice_cards", codiceCardsToSave, true);
       await deleteRemoteRows("codice_cards", removedIds(cloudBaseline, workingState, "codiceCards"));
     }
+    await deleteRemoteRows("vehicle_models", removedIds(cloudBaseline, workingState, "models"));
+    await deleteRemoteRows("vehicle_brands", removedIds(cloudBaseline, workingState, "brands"));
     await deleteRemoteRows("appointments", removedIds(cloudBaseline, workingState, "appointments"));
     await deleteRemoteRows("vehicles", removedIds(cloudBaseline, workingState, "vehicles"));
     await deleteRemoteRows("clients", removedIds(cloudBaseline, workingState, "clients"));
@@ -2312,7 +2320,7 @@ async function saveBrand(name) {
     return;
   }
   const brand = { id: createId(), name, createdAt: new Date().toISOString() };
-  if (writeLocalState({ clients, brands: [brand, ...brands], models, vehicles, appointments })) {
+  if (writeLocalState({ clients, brands: [brand, ...brands], models, vehicles, appointments, stockItems, codiceCards })) {
     brandDialog.close();
     showToast(`Marca agregada al catálogo.${localSaveNote()}`);
   }
@@ -2329,9 +2337,58 @@ async function saveModel(brandId, name, year) {
     return;
   }
   const model = { id: createId(), brandId, name, year, createdAt: new Date().toISOString() };
-  if (writeLocalState({ clients, brands, models: [model, ...models], vehicles, appointments })) {
+  if (writeLocalState({ clients, brands, models: [model, ...models], vehicles, appointments, stockItems, codiceCards })) {
     modelDialog.close();
     showToast(`Modelo agregado al catálogo.${localSaveNote()}`);
+  }
+}
+
+function deleteBrand(brand) {
+  const linkedModels = models.filter((model) => model.brandId === brand.id);
+  const linkedVehicles = vehicles.filter((vehicle) => vehicle.brandId === brand.id);
+  if (linkedModels.length || linkedVehicles.length) {
+    showToast(
+      `No se puede eliminar ${brand.name}: todavía tiene ${linkedModels.length} modelo(s) o ${linkedVehicles.length} vehículo(s) asociado(s).`,
+      true
+    );
+    return;
+  }
+  if (!window.confirm(`¿Eliminar la marca "${brand.name}" del catálogo?`)) return;
+  if (writeLocalState({
+    clients,
+    brands: brands.filter((item) => item.id !== brand.id),
+    models,
+    vehicles,
+    appointments,
+    stockItems,
+    codiceCards,
+  })) {
+    showToast(`Marca eliminada.${localSaveNote()}`);
+  }
+}
+
+function deleteModel(model) {
+  const linkedVehicles = vehicles.filter((vehicle) => vehicle.modelId === model.id);
+  if (linkedVehicles.length) {
+    showToast(
+      `No se puede eliminar ${model.name}${model.year ? ` ${model.year}` : ""}: todavía tiene ${linkedVehicles.length} vehículo(s) asociado(s).`,
+      true
+    );
+    return;
+  }
+  if (!window.confirm(
+    `¿Eliminar el modelo "${model.name}${model.year ? ` ${model.year}` : ""}" del catálogo?`
+  )) return;
+  if (writeLocalState({
+    clients,
+    brands,
+    models: models.filter((item) => item.id !== model.id),
+    vehicles,
+    appointments,
+    stockItems,
+    codiceCards,
+  })) {
+    showToast(`Modelo eliminado.${localSaveNote()}`);
   }
 }
 
@@ -3041,6 +3098,18 @@ document.querySelector("#open-catalog").addEventListener("click", showVehicleCat
 document.querySelector("#back-to-vehicles").addEventListener("click", showVehicleList);
 document.querySelector("#add-brand").addEventListener("click", openBrandDialog);
 document.querySelector("#add-model").addEventListener("click", openModelDialog);
+document.querySelector("#brand-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-catalog-action='delete-brand']");
+  if (!button) return;
+  const brand = brands.find((item) => item.id === button.dataset.id);
+  if (brand) deleteBrand(brand);
+});
+document.querySelector("#model-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-catalog-action='delete-model']");
+  if (!button) return;
+  const model = models.find((item) => item.id === button.dataset.id);
+  if (model) deleteModel(model);
+});
 document.querySelector("#vehicle-catalog-link").addEventListener("click", () => {
   vehicleDialog.close();
   showVehicleCatalog();

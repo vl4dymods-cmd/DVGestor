@@ -537,6 +537,11 @@ create policy "Members can add workspace vehicle brands"
     and created_by = auth.uid()
   );
 
+drop policy if exists "Members can delete workspace vehicle brands" on public.vehicle_brands;
+create policy "Members can delete workspace vehicle brands"
+  on public.vehicle_brands for delete to authenticated
+  using (public.is_workspace_member(workspace_id));
+
 drop policy if exists "Members can view workspace vehicle models" on public.vehicle_models;
 create policy "Members can view workspace vehicle models"
   on public.vehicle_models for select to authenticated
@@ -549,6 +554,11 @@ create policy "Members can add workspace vehicle models"
     public.is_workspace_member(workspace_id)
     and created_by = auth.uid()
   );
+
+drop policy if exists "Members can delete workspace vehicle models" on public.vehicle_models;
+create policy "Members can delete workspace vehicle models"
+  on public.vehicle_models for delete to authenticated
+  using (public.is_workspace_member(workspace_id));
 
 drop policy if exists "Members can view workspace vehicles" on public.vehicles;
 create policy "Members can view workspace vehicles"
@@ -652,7 +662,7 @@ create policy "Members can delete workspace appointments"
 
 grant select on public.workspaces, public.workspace_members to authenticated;
 revoke all on public.workspace_invites from public, anon, authenticated;
-grant select, insert on public.vehicle_brands, public.vehicle_models to authenticated;
+grant select, insert, update, delete on public.vehicle_brands, public.vehicle_models to authenticated;
 grant select, insert, update, delete on public.clients, public.vehicles to authenticated;
 grant select, insert, update, delete on public.stock_items to authenticated;
 grant select, insert, update, delete on public.codice_cards to authenticated;
