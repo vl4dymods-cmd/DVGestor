@@ -118,16 +118,46 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .stock-card-body { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
 .stock-card-body > span { color: #8d98a8; font-size: 9px; }
 .stock-card-actions { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 9px; border-top: 1px solid #f0f2f6; }
+.codice-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.codice-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 18px 23px 22px; }
+.codice-card { display: flex; min-height: 175px; flex-direction: column; padding: 15px; border: 1px solid #e7ecf3; border-radius: 12px; background: #fff; box-shadow: 0 3px 10px #1f2c400d; }
+.codice-card-heading { display: flex; align-items: center; gap: 10px; }
+.codice-card-avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: #526bc3; background: #edf1ff; font-size: 10px; font-weight: 700; }
+.codice-card-heading > div { display: grid; min-width: 0; gap: 4px; }
+.codice-card-heading strong { overflow: hidden; color: #344156; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.codice-card-heading small { color: #96a0af; font-size: 9px; }
+.codice-card-meta { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 16px 0 12px; }
+.codice-card-meta span { display: grid; gap: 3px; }
+.codice-card-meta small { color: #98a2b1; font-size: 8px; }
+.codice-card-meta strong { color: #4b586a; font-size: 10px; }
+.codice-open { width: 100%; margin-top: auto; min-height: 34px; }
+.codice-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 27px; border-top: 1px solid #edf0f4; border-bottom: 1px solid #edf0f4; }
+.codice-toolbar strong { color: #354258; font-size: 11px; }
+.codice-entry-list { max-height: 360px; overflow-y: auto; padding: 8px 27px 20px; }
+.codice-entry { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 13px 0; border-bottom: 1px solid #edf0f4; }
+.codice-entry:last-child { border-bottom: 0; }
+.codice-entry-main { min-width: 0; }
+.codice-entry-main > strong { display: block; margin-bottom: 8px; color: #344156; font-size: 11px; }
+.codice-entry-codes { display: flex; flex-wrap: wrap; gap: 8px; }
+.codice-entry-codes span { display: grid; min-width: 150px; gap: 3px; padding: 8px 9px; border: 1px solid #e8ecf2; border-radius: 7px; background: #fafbfe; }
+.codice-entry-codes small { color: #98a2b1; font-size: 8px; }
+.codice-entry-codes strong { color: #4569e7; font-size: 10px; }
+.codice-entry-main p { margin: 9px 0 0; color: #657185; font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+.codice-entry-no-notes { color: #9da6b3 !important; }
+.codice-entry-empty { padding: 30px 10px; color: #96a0af; font-size: 10px; text-align: center; }
 @media (max-width: 1050px) {
   .stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .codice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding-right: 16px; padding-left: 16px; }
   .stock-card { min-height: 180px; padding: 13px; }
+  .codice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding-right: 16px; padding-left: 16px; }
 }
 @media (max-width: 520px) {
   .stock-grid { grid-template-columns: 1fr; }
   .stock-card { min-height: 170px; }
+  .codice-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .service-record-summary { grid-template-columns: 1fr; }
@@ -163,6 +193,7 @@ button.home-module-card:hover { transform: translateY(-2px); border-color: #cbd5
 .home-module-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 10px; }
 .home-module-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .inventory-icon { color: #8d68c7; background: #f3edfb; }
+.codice-icon { color: #c06085; background: #fdeef4; }
 .module-status { padding: 5px 8px; border-radius: 20px; font-size: 9px; font-weight: 600; }
 .module-status.available { color: #318268; background: #eaf7f1; }
 .upcoming-status { color: #8b95a4; background: #f1f3f6; }

@@ -103,6 +103,12 @@ const stockForm = document.querySelector("#stock-form");
 const stockError = document.querySelector("#stock-error");
 const stockSearchInput = document.querySelector("#stock-search");
 const stockList = document.querySelector("#stock-list");
+const codiceDialog = document.querySelector("#codice-dialog");
+const codiceGrid = document.querySelector("#codice-grid");
+const codiceSearchInput = document.querySelector("#codice-search");
+const codiceEntryDialog = document.querySelector("#codice-entry-dialog");
+const codiceEntryForm = document.querySelector("#codice-entry-form");
+const codiceEntryError = document.querySelector("#codice-entry-error");
 
 let clients = [];
 let brands = [];
@@ -114,6 +120,8 @@ let editingId = null;
 let editingVehicleId = null;
 let editingAppointmentId = null;
 let editingStockId = null;
+let activeCodiceVehicleId = null;
+let editingCodiceEntryId = null;
 let activePage = "home";
 const today = new Date();
 let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -662,6 +670,7 @@ function renderAll() {
   renderVehiclePage();
   renderStock();
   renderHomeStockAlert();
+  renderCodice();
   document.querySelector("#home-client-total").textContent = clients.length;
   document.querySelector("#home-vehicle-total").textContent = vehicles.length;
   document.querySelector("#home-stock-product-total").textContent = String(stockItems.length);
@@ -1615,6 +1624,7 @@ function setActivePage(page) {
     clients: "Clientes",
     vehicles: "Vehículos",
     stock: "Existencias",
+    codice: "Códice",
     appointments: "Turnos",
   }[page];
   document.querySelectorAll(".nav-item[data-section]").forEach((item) => {
@@ -1641,6 +1651,179 @@ function showVehicleList() {
   document.querySelector("#vehicles-list-panel").hidden = false;
   document.querySelector("#vehicle-catalog-panel").hidden = true;
 }
+
+function getVehicleCodiceEntries(vehicle) {
+  const technicalData = vehicle.technicalData || {};
+  return Array.isArray(technicalData.codiceEntries) ? technicalData.codiceEntries : [];
+}
+
+function renderCodice() {
+  const query = codiceSearchInput.value.trim().toLocaleLowerCase("es");
+  const visibleVehicles = vehicles.filter((vehicle) => {
+    const vehicleText =
+      `${getBrandName(vehicle.brandId)} ${getModelName(vehicle.modelId)} ${vehicle.year || ""} ${vehicle.licensePlate}`;
+    return vehicleText.toLocaleLowerCase("es").includes(query);
+  });
+  document.querySelector("#codice-heading-count").textContent = String(vehicles.length);
+  document.querySelector("#codice-nav-count").textContent = String(vehicles.length);
+  document.querySelector("#home-codice-total").textContent = String(vehicles.length);
+  document.querySelector("#codice-results-label").textContent =
+    `${visibleVehicles.length} ${visibleVehicles.length === 1 ? "vehículo" : "vehículos"}`;
+
+  codiceGrid.innerHTML = visibleVehicles.map((vehicle) => {
+    const entries = getVehicleCodiceEntries(vehicle);
+    return `
+      <article class="codice-card">
+        <div class="codice-card-heading">
+          <span class="codice-card-avatar">${escapeHtml(getInitials(getBrandName(vehicle.brandId), getModelName(vehicle.modelId)))}</span>
+          <div>
+            <strong>${escapeHtml(getVehicleTitle(vehicle))}</strong>
+            <small>${vehicle.year ? escapeHtml(String(vehicle.year)) : "Año no especificado"}</small>
+          </div>
+        </div>
+        <div class="codice-card-meta">
+          <span><small>PATENTE</small><strong>${escapeHtml(vehicle.licensePlate)}</strong></span>
+          <span><small>CÓDIGOS</small><strong>${entries.length}</strong></span>
+        </div>
+        <button class="button button-outline codice-open" type="button" data-codice-vehicle-id="${escapeHtml(vehicle.id)}">
+          Abrir Códice
+        </button>
+      </article>
+    `;
+  }).join("");
+
+  const empty = visibleVehicles.length === 0;
+  document.querySelector("#codice-empty-state").classList.toggle("visible", empty);
+  codiceGrid.hidden = empty;
+  if (empty) {
+    const title = document.querySelector("#codice-empty-state h3");
+    const copy = document.querySelector("#codice-empty-state p");
+    if (vehicles.length > 0) {
+      title.textContent = "No encontramos coincidencias";
+      copy.textContent = "Prueba con otra marca, modelo, año o patente.";
+    } else {
+      title.textContent = "No hay vehículos registrados";
+      copy.textContent = "Primero agrega un vehículo para administrar sus códigos.";
+    }
+  }
+}
+
+function openCodiceVehicle(vehicleId) {
+  const vehicle = vehicles.find((item) => item.id === vehicleId);
+  if (!vehicle) return;
+  if (!canEditData()) {
+    showToast("Inicia sesión para consultar o modificar Códice.", true);
+    if (supabaseClient && !workspaceId) openAuthDialog();
+    return;
+  }
+  activeCodiceVehicleId = vehicleId;
+  document.querySelector("#codice-dialog-title").textContent =
+    `${getVehicleTitle(vehicle)}${vehicle.year ? ` · ${vehicle.year}` : ""}`;
+  document.querySelector("#codice-dialog-description").textContent =
+    `Patente ${vehicle.licensePlate}`;
+  renderCodiceEntries();
+  codiceDialog.showModal();
+}
+
+function renderCodiceEntries() {
+  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
+  if (!vehicle) return;
+  const entries = getVehicleCodiceEntries(vehicle)
+    .slice()
+    .sort((first, second) =>
+      first.partName.localeCompare(second.partName, "es") ||
+      first.originalCode.localeCompare(second.originalCode, "es")
+    );
+  document.querySelector("#codice-entry-list").innerHTML = entries.length
+    ? entries.map((entry) => `
+      <article class="codice-entry">
+        <div class="codice-entry-main">
+          <strong>${escapeHtml(entry.partName)}</strong>
+          <div class="codice-entry-codes">
+            <span><small>CÓDIGO ORIGINAL</small><strong>${escapeHtml(entry.originalCode)}</strong></span>
+            ${entry.alternativeCode ? `<span><small>CÓDIGO ALTERNATIVO</small><strong>${escapeHtml(entry.alternativeCode)}</strong></span>` : ""}
+          </div>
+          ${entry.notes ? `<p>${escapeHtml(entry.notes)}</p>` : '<p class="codice-entry-no-notes">Sin notas adicionales</p>'}
+        </div>
+        <div class="row-actions">
+          <button class="icon-button" type="button" data-codice-entry-action="edit" data-id="${escapeHtml(entry.id)}" aria-label="Editar código ${escapeHtml(entry.partName)}" title="Editar">✎</button>
+          <button class="icon-button delete" type="button" data-codice-entry-action="delete" data-id="${escapeHtml(entry.id)}" aria-label="Eliminar código ${escapeHtml(entry.partName)}" title="Eliminar">×</button>
+        </div>
+      </article>
+    `).join("")
+    : '<div class="codice-entry-empty">Todavía no hay códigos registrados para este vehículo.</div>';
+}
+
+function openCodiceEntryDialog(entry = null) {
+  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
+  if (!vehicle) return;
+  editingCodiceEntryId = entry ? entry.id : null;
+  codiceEntryForm.reset();
+  codiceEntryError.textContent = "";
+  document.querySelector("#codice-entry-dialog-title").textContent =
+    entry ? "Editar repuesto" : "Agregar repuesto";
+  document.querySelector("#save-codice-entry").textContent =
+    entry ? "Guardar cambios" : "Guardar código";
+  document.querySelector("#codice-entry-description").textContent =
+    `${getVehicleTitle(vehicle)}${vehicle.year ? ` · ${vehicle.year}` : ""} · ${vehicle.licensePlate}`;
+  if (entry) {
+    codiceEntryForm.elements.partName.value = entry.partName;
+    codiceEntryForm.elements.originalCode.value = entry.originalCode;
+    codiceEntryForm.elements.alternativeCode.value = entry.alternativeCode || "";
+    codiceEntryForm.elements.notes.value = entry.notes || "";
+  }
+  codiceEntryDialog.showModal();
+  codiceEntryForm.elements.partName.focus();
+}
+
+codiceEntryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
+  if (!vehicle) {
+    codiceEntryError.textContent = "Selecciona un vehículo válido.";
+    return;
+  }
+  const partName = codiceEntryForm.elements.partName.value.trim();
+  const originalCode = codiceEntryForm.elements.originalCode.value.trim();
+  const alternativeCode = codiceEntryForm.elements.alternativeCode.value.trim();
+  const notes = codiceEntryForm.elements.notes.value.trim();
+  if (!partName || !originalCode) {
+    codiceEntryError.textContent = "Completa la pieza y el código original.";
+    return;
+  }
+
+  const entries = getVehicleCodiceEntries(vehicle);
+  const now = new Date().toISOString();
+  const entry = {
+    id: editingCodiceEntryId || createId(),
+    partName,
+    originalCode,
+    alternativeCode,
+    notes,
+    createdAt: entries.find((item) => item.id === editingCodiceEntryId)?.createdAt || now,
+    updatedAt: now,
+  };
+  const nextEntries = editingCodiceEntryId
+    ? entries.map((item) => item.id === editingCodiceEntryId ? entry : item)
+    : [entry, ...entries];
+  const nextVehicles = vehicles.map((item) =>
+    item.id === vehicle.id
+      ? {
+          ...item,
+          technicalData: { ...(item.technicalData || {}), codiceEntries: nextEntries },
+          updatedAt: now,
+        }
+      : item
+  );
+  if (writeLocalState({ clients, brands, models, vehicles: nextVehicles, appointments, stockItems })) {
+    codiceEntryDialog.close();
+    const wasEditing = Boolean(editingCodiceEntryId);
+    editingCodiceEntryId = null;
+    renderCodiceEntries();
+    renderCodice();
+    showToast(`${wasEditing ? "Código actualizado." : "Código agregado."}${localSaveNote()}`);
+  }
+});
 
 function renderStock() {
   const query = stockSearchInput.value.trim().toLocaleLowerCase("es");
@@ -2539,6 +2722,7 @@ document.querySelectorAll(".nav-item").forEach((item) => {
     else if (section === "Clientes") setActivePage("clients");
     else if (section === "Vehículos") showVehicleList();
     else if (section === "Existencias") setActivePage("stock");
+    else if (section === "Códice") setActivePage("codice");
     else if (section === "Turnos") setActivePage("appointments");
     else showToast(`${section}: este módulo estará disponible próximamente.`);
   });
@@ -2546,6 +2730,44 @@ document.querySelectorAll(".nav-item").forEach((item) => {
 
 document.querySelector("#home-open-calendar").addEventListener("click", () => setActivePage("appointments"));
 document.querySelector("#home-open-stock").addEventListener("click", () => setActivePage("stock"));
+codiceSearchInput.addEventListener("input", renderCodice);
+codiceGrid.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-codice-vehicle-id]");
+  if (button) openCodiceVehicle(button.dataset.codiceVehicleId);
+});
+document.querySelector("#add-codice-entry").addEventListener("click", () => openCodiceEntryDialog());
+document.querySelector("#codice-entry-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-codice-entry-action]");
+  if (!button) return;
+  const vehicle = vehicles.find((item) => item.id === activeCodiceVehicleId);
+  if (!vehicle) return;
+  const entries = getVehicleCodiceEntries(vehicle);
+  const entry = entries.find((item) => item.id === button.dataset.id);
+  if (!entry) return;
+  if (button.dataset.codiceEntryAction === "edit") {
+    openCodiceEntryDialog(entry);
+  } else if (button.dataset.codiceEntryAction === "delete") {
+    if (!window.confirm(`¿Eliminar el código registrado para "${entry.partName}"?`)) return;
+    const now = new Date().toISOString();
+    const nextVehicles = vehicles.map((item) =>
+      item.id === vehicle.id
+        ? {
+            ...item,
+            technicalData: {
+              ...(item.technicalData || {}),
+              codiceEntries: entries.filter((current) => current.id !== entry.id),
+            },
+            updatedAt: now,
+          }
+        : item
+    );
+    if (writeLocalState({ clients, brands, models, vehicles: nextVehicles, appointments, stockItems })) {
+      renderCodiceEntries();
+      renderCodice();
+      showToast(`Código eliminado.${localSaveNote()}`);
+    }
+  }
+});
 homeNextContent.addEventListener("click", (event) => {
   const dateButton = event.target.closest("[data-home-appointment-date]");
   if (dateButton) {
@@ -2658,7 +2880,7 @@ document.querySelector("#vehicle-catalog-link").addEventListener("click", () => 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => closeDialogById(button.dataset.closeDialog));
 });
-for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, stockDialog, brandDialog, modelDialog]) {
+for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, stockDialog, codiceDialog, codiceEntryDialog, brandDialog, modelDialog]) {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });

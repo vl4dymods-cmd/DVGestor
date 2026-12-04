@@ -42,6 +42,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Zm0 0v9m9-4.5-9 4.5m-9-4.5 9 4.5m-4.5-2.2v4.5l4.5 2.2 4.5-2.2v-4.5"/></svg>
             <span>Existencias</span><span class="nav-count" id="stock-nav-count">0</span>
           </button>
+          <button class="nav-item" type="button" data-section="Códice">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm0 12h14M6 15a3 3 0 0 0-3 3m7-12h7m-7 3h7"/></svg>
+            <span>Códice</span><span class="nav-count" id="codice-nav-count">0</span>
+          </button>
           <button class="nav-item" type="button" data-section="Turnos">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
             <span>Turnos</span><span class="nav-count" id="appointments-nav-count">0</span>
@@ -122,6 +126,15 @@
                 <strong>Existencias</strong>
                 <span class="home-module-description">Control de repuestos, productos y cantidades disponibles en el taller.</span>
                 <span class="home-module-footer"><span><strong id="home-stock-product-total">0</strong> productos registrados</span><span class="module-arrow" aria-hidden="true">→</span></span>
+              </button>
+              <button class="home-module-card" type="button" data-home-page="codice">
+                <span class="home-module-top">
+                  <span class="home-module-icon codice-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm0 12h14M6 15a3 3 0 0 0-3 3m7-12h7m-7 3h7"/></svg></span>
+                  <span class="module-status available">Disponible</span>
+                </span>
+                <strong>Códice</strong>
+                <span class="home-module-description">Consulta y registra códigos originales y alternativos de repuestos por vehículo.</span>
+                <span class="home-module-footer"><span><strong id="home-codice-total">0</strong> vehículos registrados</span><span class="module-arrow" aria-hidden="true">→</span></span>
               </button>
               <button class="home-module-card" type="button" data-home-page="appointments">
                 <span class="home-module-top">
@@ -369,6 +382,39 @@
                 </div>
               </div>
               <div class="table-footer"><span id="stock-footer-count">Mostrando 0 productos</span><span>Los cambios quedan pendientes hasta pulsar Guardar</span></div>
+            </section>
+          </section>
+
+          <section class="codice-page" id="codice-page" data-page="codice" hidden aria-labelledby="codice-title">
+            <section class="welcome-row">
+              <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> CÓDIGOS DE REFACCIONES</p>
+                <h1 id="codice-title">Códice de <span>vehículos.</span></h1>
+                <p class="welcome-subtitle">Selecciona un vehículo y registra los códigos de sus repuestos originales y alternativos.</p>
+              </div>
+            </section>
+
+            <section class="clients-panel" aria-labelledby="codice-list-title">
+              <div class="panel-heading">
+                <div>
+                  <div class="title-with-count"><h2 id="codice-list-title">Vehículos disponibles</h2><span class="heading-count" id="codice-heading-count">0</span></div>
+                  <p>Marca, modelo, año y patente para identificar cada registro.</p>
+                </div>
+              </div>
+              <div class="table-toolbar">
+                <label class="search-box">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.8"/><path d="m13 13 4 4"/></svg>
+                  <input id="codice-search" type="search" placeholder="Buscar por marca, modelo, año o patente..." autocomplete="off">
+                </label>
+                <span class="results-label" id="codice-results-label">0 vehículos</span>
+              </div>
+              <div class="table-wrap">
+                <div class="codice-grid" id="codice-grid"></div>
+                <div class="empty-state" id="codice-empty-state">
+                  <h3>No hay vehículos registrados</h3>
+                  <p>Primero agrega un vehículo para administrar sus códigos de repuestos.</p>
+                </div>
+              </div>
             </section>
           </section>
 
@@ -641,6 +687,46 @@
         <div class="dialog-actions">
           <button class="button button-cancel" type="button" data-close-dialog="close-appointment-dialog-final">Cancelar</button>
           <button class="button button-primary" type="submit">Cerrar y registrar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="client-dialog codice-dialog" id="codice-dialog" aria-labelledby="codice-dialog-title">
+      <div class="dialog-header">
+        <button class="dialog-close" type="button" data-close-dialog="codice-dialog" aria-label="Cerrar">×</button>
+        <p class="dialog-eyebrow">CÓDICE DEL VEHÍCULO</p>
+        <h2 id="codice-dialog-title">Códigos de repuestos</h2>
+        <p class="dialog-description" id="codice-dialog-description"></p>
+      </div>
+      <div class="codice-toolbar">
+        <strong>Códigos registrados</strong>
+        <button class="button button-primary" id="add-codice-entry" type="button">Agregar código</button>
+      </div>
+      <div class="codice-entry-list" id="codice-entry-list"></div>
+    </dialog>
+
+    <dialog class="client-dialog appointment-dialog" id="codice-entry-dialog" aria-labelledby="codice-entry-dialog-title">
+      <form id="codice-entry-form" novalidate>
+        <div class="dialog-header">
+          <button class="dialog-close" type="button" data-close-dialog="codice-entry-dialog" aria-label="Cerrar">×</button>
+          <p class="dialog-eyebrow">NUEVO CÓDIGO</p>
+          <h2 id="codice-entry-dialog-title">Agregar repuesto</h2>
+          <p class="dialog-description" id="codice-entry-description"></p>
+        </div>
+        <div class="dialog-fields">
+          <label for="codice-part-name">Pieza o componente <span>*</span></label>
+          <input id="codice-part-name" name="partName" type="text" maxlength="100" placeholder="Ej. Filtro de aceite" required>
+          <label for="codice-original-code">Código original <span>*</span></label>
+          <input id="codice-original-code" name="originalCode" type="text" maxlength="100" placeholder="Ej. 15601-31060" required>
+          <label for="codice-alternative-code">Código alternativo</label>
+          <input id="codice-alternative-code" name="alternativeCode" type="text" maxlength="100" placeholder="Ej. W712/95">
+          <label for="codice-notes">Notas</label>
+          <textarea id="codice-notes" name="notes" rows="3" maxlength="500" placeholder="Marca recomendada, medidas, posición, observaciones..."></textarea>
+          <p class="form-error" id="codice-entry-error" role="alert"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-cancel" type="button" data-close-dialog="codice-entry-dialog">Cancelar</button>
+          <button class="button button-primary" type="submit" id="save-codice-entry">Guardar código</button>
         </div>
       </form>
     </dialog>
