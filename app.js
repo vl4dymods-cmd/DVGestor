@@ -2,6 +2,8 @@ const LOCAL_STATE_KEY = "dv-gestor.data.v1";
 const LEGACY_CLIENT_KEYS = ["dv-gestor.clients.v1", "motorhaus.clients.v1"];
 const CLOUD_WORKSPACE_KEY = "dv-gestor.cloud-workspace.v1";
 const CLOUD_BASELINE_KEY_PREFIX = "dv-gestor.cloud-baseline.v1.";
+const DELETED_MODELS_KEY = "dv-gestor.deleted-models.v1";
+const DELETED_BRANDS_KEY = "dv-gestor.deleted-brands.v1";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/;
 const INVITE_CODE_PATTERN = /^[a-z0-9#$%&]{6}$/;
@@ -148,6 +150,7 @@ let activeRecordVehicleId = null;
 let closingAppointmentId = null;
 let stockItemsSupported = false;
 let stockPriceSupported = false;
+let modelYearSupported = false;
 let codiceCardsSupported = false;
 let presenceChannel = null;
 let connectedUsers = new Map();
@@ -208,6 +211,27 @@ function sameValue(first, second) {
 
 function sameState(first, second) {
   return sameValue(normalizeState(first), normalizeState(second));
+}
+
+function readDeletedIds(key) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function addDeletedId(key, id) {
+  const ids = readDeletedIds(key);
+  if (!ids.includes(id)) {
+    window.localStorage.setItem(key, JSON.stringify([...ids, id]));
+  }
+}
+
+function clearDeletedIds(key, ids) {
+  if (!ids.length) return;
+  window.localStorage.removeItem(key);
 }
 
 function setCloudBaseline(state) {
@@ -971,10 +995,13 @@ async function fetchRemoteState() {
       .order("appointment_date"),
   ]);
   if (modelResult.error && /column .*model_year.*does not exist|model_year.*does not exist|42703/i.test(`${modelResult.error.message || ""} ${modelResult.error.details || ""}`)) {
+    modelYearSupported = false;
     modelResult = await supabaseClient.from("vehicle_models")
       .select("id, brand_id, name, created_at")
       .eq("workspace_id", workspaceId)
       .order("name");
+  } else if (!modelResult.error) {
+    modelYearSupported = true;
   }
   let stockResultCompatible = { data: [], error: null };
   let stockResult = await supabaseClient.from("stock_items")
@@ -1254,6 +1281,13 @@ async function saveCloudChanges() {
   updateCloudControls();
   storageMessage.textContent = "Comprobando cambios en la nube…";
   try {
+    const deletedModelIds = readDeletedIds(DELETED_MODELS_KEY);
+    const deletedBrandIds = readDeletedIds(DELETED_BRANDS_KEY);
+    if (deletedModelIds.length) await deleteRemoteRows("vehicle_models", deletedModelIds);
+    if (deletedBrandIds.length) await deleteRemoteRows("vehicle_brands", deletedBrandIds);
+    clearDeletedIds(DELETED_MODELS_KEY, deletedModelIds);
+    clearDeletedIds(DELETED_BRANDS_KEY, deletedBrandIds);
+
     const latestRemoteState = await fetchRemoteState();
     if (!sameState(latestRemoteState, cloudBaseline)) {
       const rebased = rebaseLocalChanges(cloudBaseline, currentState(), latestRemoteState);
@@ -1306,7 +1340,7 @@ async function saveCloudChanges() {
         workspace_id: workspaceId,
         brand_id: model.brandId,
         name: model.name.trim(),
-        model_year: model.year || null,
+        ...(modelYearSupported ? { model_year: model.year || null } : {}),
         created_at: model.createdAt || new Date().toISOString(),
       }));
     const vehiclesToSave = changedRecords(cloudBaseline, workingState, "vehicles").map((vehicle) => ({
@@ -2356,6 +2390,7 @@ function deleteBrand(brand) {
     return;
   }
   if (!window.confirm(`¿Eliminar la marca "${brand.name}" del catálogo?`)) return;
+  addDeletedId(DELETED_BRANDS_KEY, brand.id);
   if (writeLocalState({
     clients,
     brands: brands.filter((item) => item.id !== brand.id),
@@ -2381,6 +2416,7 @@ function deleteModel(model) {
   if (!window.confirm(
     `¿Eliminar el modelo "${model.name}${model.year ? ` ${model.year}` : ""}" del catálogo?`
   )) return;
+  addDeletedId(DELETED_MODELS_KEY, model.id);
   if (writeLocalState({
     clients,
     brands,
