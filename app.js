@@ -1285,10 +1285,19 @@ async function saveCloudChanges() {
     const deletedBrandIds = readDeletedIds(DELETED_BRANDS_KEY);
     if (deletedModelIds.length) await deleteRemoteRows("vehicle_models", deletedModelIds);
     if (deletedBrandIds.length) await deleteRemoteRows("vehicle_brands", deletedBrandIds);
-    clearDeletedIds(DELETED_MODELS_KEY, deletedModelIds);
-    clearDeletedIds(DELETED_BRANDS_KEY, deletedBrandIds);
 
     const latestRemoteState = await fetchRemoteState();
+    const modelDeletionConfirmed = deletedModelIds.every((id) =>
+      !latestRemoteState.models.some((model) => model.id === id)
+    );
+    const brandDeletionConfirmed = deletedBrandIds.every((id) =>
+      !latestRemoteState.brands.some((brand) => brand.id === id)
+    );
+    if (!modelDeletionConfirmed || !brandDeletionConfirmed) {
+      throw new Error("Supabase no confirmó la eliminación del modelo o la marca. Revisa la migración de permisos y vuelve a guardar.");
+    }
+    clearDeletedIds(DELETED_MODELS_KEY, deletedModelIds);
+    clearDeletedIds(DELETED_BRANDS_KEY, deletedBrandIds);
     if (!sameState(latestRemoteState, cloudBaseline)) {
       const rebased = rebaseLocalChanges(cloudBaseline, currentState(), latestRemoteState);
       setCloudBaseline(latestRemoteState);
