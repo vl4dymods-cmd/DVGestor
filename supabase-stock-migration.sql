@@ -5,11 +5,14 @@ create table if not exists public.stock_items (
   description text not null default '',
   quantity integer not null default 0 check (quantity >= 0),
   minimum_quantity integer not null default 0 check (minimum_quantity >= 0),
+  price numeric(12,2),
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, workspace_id)
 );
+
+alter table public.stock_items add column if not exists price numeric(12,2);
 
 create unique index if not exists stock_items_workspace_name_unique
   on public.stock_items (workspace_id, lower(name));

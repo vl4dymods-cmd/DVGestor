@@ -132,6 +132,7 @@ let transferringVehicleId = null;
 let activeRecordVehicleId = null;
 let closingAppointmentId = null;
 let stockItemsSupported = false;
+let stockPriceSupported = false;
 let presenceChannel = null;
 let connectedUsers = new Map();
 
@@ -645,7 +646,7 @@ function renderAll() {
   renderStock();
   document.querySelector("#home-client-total").textContent = clients.length;
   document.querySelector("#home-vehicle-total").textContent = vehicles.length;
-  document.querySelector("#home-stock-total").textContent = String(stockItems.reduce((total, item) => total + item.quantity, 0));
+  document.querySelector("#home-stock-product-total").textContent = String(stockItems.length);
   renderAppointments();
 }
 
@@ -886,13 +887,14 @@ function mapRemoteStockItem(row) {
     description: row.description || "",
     quantity: row.quantity,
     minimum: row.minimum_quantity,
+    price: row.price === null || row.price === undefined ? null : Number(row.price),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
 async function fetchRemoteState() {
-  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResult] = await Promise.all([
+  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult] = await Promise.all([
     supabaseClient.from("clients")
       .select("id, first_name, last_name, phone, created_at, updated_at")
       .eq("workspace_id", workspaceId)
@@ -913,12 +915,21 @@ async function fetchRemoteState() {
       .select("id, appointment_date, client_id, vehicle_id, description, created_at")
       .eq("workspace_id", workspaceId)
       .order("appointment_date"),
-    supabaseClient.from("stock_items")
+  ]);
+  let stockResultCompatible = { data: [], error: null };
+  let stockResult = await supabaseClient.from("stock_items")
+    .select("id, name, description, quantity, minimum_quantity, price, created_at, updated_at")
+    .eq("workspace_id", workspaceId)
+    .order("name");
+  if (stockResult.error && /column .*price.*does not exist|price.*does not exist|42703/i.test(`${stockResult.error.message || ""} ${stockResult.error.details || ""}`)) {
+    stockPriceSupported = false;
+    stockResult = await supabaseClient.from("stock_items")
       .select("id, name, description, quantity, minimum_quantity, created_at, updated_at")
       .eq("workspace_id", workspaceId)
-      .order("name"),
-  ]);
-  let stockResultCompatible = stockResult;
+      .order("name");
+  } else if (!stockResult.error) {
+    stockPriceSupported = true;
+  }
   if (stockResult.error) {
     const missingStockTable =
       stockResult.error.code === "42P01" ||
@@ -928,6 +939,7 @@ async function fetchRemoteState() {
     stockResultCompatible = { data: [], error: null };
   } else {
     stockItemsSupported = true;
+    stockResultCompatible = stockResult;
   }
   for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResultCompatible]) {
     if (result.error) throw result.error;
@@ -1242,6 +1254,7 @@ async function saveCloudChanges() {
       description: item.description.trim(),
       quantity: item.quantity,
       minimum_quantity: item.minimum,
+      ...(stockPriceSupported ? { price: item.price } : {}),
       created_at: item.createdAt || new Date().toISOString(),
       updated_at: item.updatedAt || new Date().toISOString(),
     }));
@@ -1616,11 +1629,9 @@ function renderStock() {
   const visibleItems = stockItems.filter((item) =>
     `${item.name} ${item.description || ""}`.toLocaleLowerCase("es").includes(query)
   );
-  const units = stockItems.reduce((total, item) => total + item.quantity, 0);
   const lowCount = stockItems.filter((item) => item.quantity <= item.minimum).length;
 
   document.querySelector("#stock-products-total").textContent = String(stockItems.length);
-  document.querySelector("#stock-units-total").textContent = String(units);
   document.querySelector("#stock-low-total").textContent = String(lowCount);
   document.querySelector("#stock-nav-count").textContent = String(stockItems.length);
   document.querySelector("#stock-heading-count").textContent = String(stockItems.length);
@@ -1631,29 +1642,34 @@ function renderStock() {
 
   stockList.innerHTML = visibleItems.map((item) => {
     const low = item.quantity <= item.minimum;
+    const price = item.price === null || item.price === undefined || item.price === ""
+      ? ""
+      : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(item.price);
     return `
-      <tr${low ? ' class="stock-row-low"' : ""}>
-        <td>
-          <div class="stock-product-cell">
+      <article class="stock-card${low ? " stock-card-low" : ""}">
+        <div class="stock-card-header">
+          <div>
             <strong>${escapeHtml(item.name)}</strong>
             <small>${escapeHtml(item.description || "Sin descripción")}</small>
           </div>
-        </td>
-        <td>
+          ${low ? '<span class="stock-low-label">Stock bajo</span>' : ""}
+        </div>
+        ${price ? `<div class="stock-card-price">${escapeHtml(price)}</div>` : '<div class="stock-card-price stock-card-no-price">Sin precio</div>'}
+        <div class="stock-card-body">
+          <span>Mínimo ${item.minimum}</span>
           <div class="stock-quantity-control">
             <button type="button" data-stock-action="decrease" data-id="${escapeHtml(item.id)}" aria-label="Reducir ${escapeHtml(item.name)}">−</button>
             <strong>${item.quantity}</strong>
             <button type="button" data-stock-action="increase" data-id="${escapeHtml(item.id)}" aria-label="Aumentar ${escapeHtml(item.name)}">+</button>
           </div>
-        </td>
-        <td>${item.minimum}${low ? ' <span class="stock-low-label">Bajo</span>' : ""}</td>
-        <td>
+        </div>
+        <div class="stock-card-actions">
           <div class="row-actions">
             <button class="icon-button" type="button" data-stock-action="edit" data-id="${escapeHtml(item.id)}" aria-label="Editar ${escapeHtml(item.name)}" title="Editar">✎</button>
             <button class="icon-button delete" type="button" data-stock-action="delete" data-id="${escapeHtml(item.id)}" aria-label="Eliminar ${escapeHtml(item.name)}" title="Eliminar">×</button>
           </div>
-        </td>
-      </tr>
+        </div>
+      </article>
     `;
   }).join("");
 
@@ -1687,9 +1703,12 @@ function openStockDialog(item = null) {
     stockForm.elements.description.value = item.description || "";
     stockForm.elements.quantity.value = item.quantity;
     stockForm.elements.minimum.value = item.minimum;
+    stockForm.elements.price.value =
+      item.price === null || item.price === undefined ? "" : item.price;
   } else {
     stockForm.elements.quantity.value = "0";
     stockForm.elements.minimum.value = "0";
+    stockForm.elements.price.value = "";
   }
   stockDialog.showModal();
   stockForm.elements.name.focus();
@@ -1701,6 +1720,8 @@ stockForm.addEventListener("submit", (event) => {
   const description = stockForm.elements.description.value.trim();
   const quantity = Number(stockForm.elements.quantity.value);
   const minimum = Number(stockForm.elements.minimum.value);
+  const priceValue = stockForm.elements.price.value.trim();
+  const price = priceValue === "" ? null : Number(priceValue);
   if (!name) {
     stockError.textContent = "Ingresa el nombre del producto.";
     return;
@@ -1717,6 +1738,14 @@ stockForm.addEventListener("submit", (event) => {
     stockError.textContent = "La cantidad y el mínimo deben ser números enteros iguales o mayores a cero.";
     return;
   }
+  if (price !== null && (!Number.isFinite(price) || price < 0)) {
+    stockError.textContent = "Ingresa un precio válido igual o mayor a cero.";
+    return;
+  }
+  if (price !== null && workspaceId && !stockPriceSupported) {
+    stockError.textContent = "La columna price todavía no existe en Supabase. Ejecuta la migración de stock para guardar precios.";
+    return;
+  }
   const existing = stockItems.find((item) => item.id === editingStockId);
   const now = new Date().toISOString();
   const item = {
@@ -1725,6 +1754,7 @@ stockForm.addEventListener("submit", (event) => {
     description,
     quantity,
     minimum,
+    price,
     createdAt: existing ? existing.createdAt : now,
     updatedAt: now,
   };

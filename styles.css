@@ -105,6 +105,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .stock-quantity-control strong { min-width: 32px; color: #344156; font: 700 13px "Manrope", sans-serif; text-align: center; }
 .stock-row-low { background: #fffaf4; }
 .stock-low-label { display: inline-block; margin-left: 5px; padding: 3px 5px; border-radius: 10px; color: #b56a32; background: #fff0df; font-size: 8px; font-weight: 700; }
+.stock-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 18px 23px 22px; }
+.stock-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stock-card { display: flex; min-height: 195px; flex-direction: column; padding: 16px; border: 1px solid #e7ecf3; border-radius: 12px; background: #fff; box-shadow: 0 3px 10px #1f2c400d; }
+.stock-card-low { border-color: #f0cfaa; background: #fffdfa; }
+.stock-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.stock-card-header > div { display: grid; min-width: 0; gap: 5px; }
+.stock-card-header strong { overflow: hidden; color: #344156; font: 700 13px "Manrope", sans-serif; text-overflow: ellipsis; }
+.stock-card-header small { min-height: 28px; overflow: hidden; color: #96a0af; font-size: 9px; line-height: 1.45; }
+.stock-card-price { margin: 12px 0 10px; color: #4569e7; font: 800 16px "Manrope", sans-serif; }
+.stock-card-no-price { color: #a1aaba; font-size: 10px; font-weight: 600; }
+.stock-card-body { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.stock-card-body > span { color: #8d98a8; font-size: 9px; }
+.stock-card-actions { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 9px; border-top: 1px solid #f0f2f6; }
+@media (max-width: 1050px) {
+  .stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding-right: 16px; padding-left: 16px; }
+  .stock-card { min-height: 180px; padding: 13px; }
+}
+@media (max-width: 520px) {
+  .stock-grid { grid-template-columns: 1fr; }
+  .stock-card { min-height: 170px; }
+}
 @media (max-width: 760px) {
   .service-record-summary { grid-template-columns: 1fr; }
   .service-record-toolbar { align-items: flex-start; gap: 10px; }
