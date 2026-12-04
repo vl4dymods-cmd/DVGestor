@@ -190,6 +190,12 @@ button.home-module-card:hover { transform: translateY(-2px); border-color: #cbd5
 .home-next-empty div { flex: 1; }
 .home-next-empty strong { color: #4d5a6e; font-size: 11px; }
 .home-next-empty p { margin: 4px 0 0; color: #99a3b1; font-size: 10px; }
+.home-stock-alert { display: flex; min-height: 72px; align-items: center; gap: 12px; margin: 18px 0 0; padding: 13px 18px; border: 1px solid #f1d1a9; border-radius: 10px; background: #fffaf3; box-shadow: 0 2px 7px #1f2c400c; }
+.home-stock-alert[hidden] { display: none; }
+.stock-alert-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #ad702f; background: #ffedcf; font: 800 16px "Manrope", sans-serif; }
+.stock-alert-copy { min-width: 0; flex: 1; }
+.stock-alert-copy h2 { margin: 0 0 4px; color: #7c5428; font: 700 12px "Manrope", sans-serif; }
+.stock-alert-copy p { overflow: hidden; margin: 0; color: #9a7955; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .welcome-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
 .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: #7b8ab1; font-size: 9px; font-weight: 700; letter-spacing: 1.35px; }
 .eyebrow-line { display: inline-block; width: 16px; height: 2px; border-radius: 3px; background: #5275ec; }
@@ -415,6 +421,9 @@ td { height: 59px; padding: 8px 16px; border-top: 1px solid #f0f2f5; color: #657
 }
 @media (max-width: 520px) {
   .page-content { padding-right: 13px; padding-left: 13px; }
+  .home-stock-alert { align-items: flex-start; flex-wrap: wrap; padding: 12px 13px; }
+  .stock-alert-copy p { white-space: normal; }
+  .home-stock-alert .button { width: 100%; }
   .home-module-grid { grid-template-columns: 1fr; }
   .home-module-card { min-height: 165px; }
   .home-next-content { gap: 10px; padding-right: 13px; padding-left: 13px; }

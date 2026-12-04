@@ -547,6 +547,23 @@ function getAppointmentVehicleLabel(appointment) {
     : "Vehículo no disponible";
 }
 
+function renderHomeStockAlert() {
+  const lowStockItems = stockItems
+    .filter((item) => item.quantity <= item.minimum)
+    .sort((first, second) => first.quantity - second.quantity || first.name.localeCompare(second.name, "es"));
+  const alert = document.querySelector("#home-stock-alert");
+  const copy = document.querySelector("#home-stock-alert-copy");
+  if (!alert || !copy) return;
+  alert.hidden = lowStockItems.length === 0;
+  if (!lowStockItems.length) return;
+  const count = lowStockItems.length;
+  const names = lowStockItems.slice(0, 3).map((item) =>
+    `${item.name} (${item.quantity}/${item.minimum})`
+  );
+  copy.textContent =
+    `${count} ${count === 1 ? "producto necesita" : "productos necesitan"} reposición: ${names.join(", ")}${count > 3 ? "…" : "."}`;
+}
+
 function renderHomeNextAppointment() {
   const todayKey = dateKey(new Date());
   const nextAppointment = appointments
@@ -644,6 +661,7 @@ function renderAll() {
   renderClients();
   renderVehiclePage();
   renderStock();
+  renderHomeStockAlert();
   document.querySelector("#home-client-total").textContent = clients.length;
   document.querySelector("#home-vehicle-total").textContent = vehicles.length;
   document.querySelector("#home-stock-product-total").textContent = String(stockItems.length);
@@ -2527,6 +2545,7 @@ document.querySelectorAll(".nav-item").forEach((item) => {
 });
 
 document.querySelector("#home-open-calendar").addEventListener("click", () => setActivePage("appointments"));
+document.querySelector("#home-open-stock").addEventListener("click", () => setActivePage("stock"));
 homeNextContent.addEventListener("click", (event) => {
   const dateButton = event.target.closest("[data-home-appointment-date]");
   if (dateButton) {
