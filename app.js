@@ -98,15 +98,22 @@ const recordEntryError = document.querySelector("#record-entry-error");
 const closeAppointmentDialog = document.querySelector("#close-appointment-dialog-final");
 const closeAppointmentForm = document.querySelector("#close-appointment-form");
 const closeAppointmentError = document.querySelector("#close-appointment-error");
+const stockDialog = document.querySelector("#stock-dialog");
+const stockForm = document.querySelector("#stock-form");
+const stockError = document.querySelector("#stock-error");
+const stockSearchInput = document.querySelector("#stock-search");
+const stockList = document.querySelector("#stock-list");
 
 let clients = [];
 let brands = [];
 let models = [];
 let vehicles = [];
 let appointments = [];
+let stockItems = [];
 let editingId = null;
 let editingVehicleId = null;
 let editingAppointmentId = null;
+let editingStockId = null;
 let activePage = "home";
 const today = new Date();
 let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -124,6 +131,7 @@ let isSavingCloud = false;
 let transferringVehicleId = null;
 let activeRecordVehicleId = null;
 let closingAppointmentId = null;
+let stockItemsSupported = false;
 let presenceChannel = null;
 let connectedUsers = new Map();
 
@@ -166,7 +174,7 @@ function hasUnsavedCloudChanges() {
 }
 
 function currentState() {
-  return { clients, brands, models, vehicles, appointments };
+  return { clients, brands, models, vehicles, appointments, stockItems };
 }
 
 function normalizeState(state) {
@@ -209,7 +217,7 @@ function createId() {
 }
 
 function emptyLocalState() {
-  return { clients: [], brands: [], models: [], vehicles: [], appointments: [] };
+  return { clients: [], brands: [], models: [], vehicles: [], appointments: [], stockItems: [] };
 }
 
 function parseLocalState(rawState) {
@@ -258,6 +266,7 @@ function readLocalState(includeLegacy = true) {
 
 function writeLocalState(nextState) {
   try {
+    nextState = { ...nextState, stockItems: nextState.stockItems || stockItems };
     window.localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(nextState));
     for (const key of LEGACY_CLIENT_KEYS) window.localStorage.removeItem(key);
     applyLocalState(nextState);
@@ -633,8 +642,10 @@ function renderAppointments() {
 function renderAll() {
   renderClients();
   renderVehiclePage();
+  renderStock();
   document.querySelector("#home-client-total").textContent = clients.length;
   document.querySelector("#home-vehicle-total").textContent = vehicles.length;
+  document.querySelector("#home-stock-total").textContent = String(stockItems.reduce((total, item) => total + item.quantity, 0));
   renderAppointments();
 }
 
@@ -644,6 +655,7 @@ function applyLocalState(state) {
   models = state.models;
   vehicles = state.vehicles;
   appointments = state.appointments;
+  stockItems = state.stockItems || [];
 }
 
 function canEditClients() {
@@ -867,8 +879,20 @@ function mapRemoteAppointment(row) {
   };
 }
 
+function mapRemoteStockItem(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || "",
+    quantity: row.quantity,
+    minimum: row.minimum_quantity,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 async function fetchRemoteState() {
-  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult] = await Promise.all([
+  const [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResult] = await Promise.all([
     supabaseClient.from("clients")
       .select("id, first_name, last_name, phone, created_at, updated_at")
       .eq("workspace_id", workspaceId)
@@ -889,8 +913,23 @@ async function fetchRemoteState() {
       .select("id, appointment_date, client_id, vehicle_id, description, created_at")
       .eq("workspace_id", workspaceId)
       .order("appointment_date"),
+    supabaseClient.from("stock_items")
+      .select("id, name, description, quantity, minimum_quantity, created_at, updated_at")
+      .eq("workspace_id", workspaceId)
+      .order("name"),
   ]);
-  for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult]) {
+  let stockResultCompatible = stockResult;
+  if (stockResult.error) {
+    const missingStockTable =
+      stockResult.error.code === "42P01" ||
+      /relation .*stock_items.*does not exist|stock_items/i.test(`${stockResult.error.message || ""} ${stockResult.error.details || ""}`);
+    if (!missingStockTable) throw stockResult.error;
+    stockItemsSupported = false;
+    stockResultCompatible = { data: [], error: null };
+  } else {
+    stockItemsSupported = true;
+  }
+  for (const result of [clientResult, brandResult, modelResult, vehicleResult, appointmentResult, stockResultCompatible]) {
     if (result.error) throw result.error;
   }
   return normalizeState({
@@ -899,6 +938,7 @@ async function fetchRemoteState() {
     models: modelResult.data.map(mapRemoteModel),
     vehicles: vehicleResult.data.map(mapRemoteVehicle),
     appointments: appointmentResult.data.map(mapRemoteAppointment),
+    stockItems: stockResultCompatible.data.map(mapRemoteStockItem),
   });
 }
 
@@ -918,6 +958,7 @@ function prepareLocalStateForCloud(state) {
   const { ids: modelIds, rows: savedModels } = mapLocalIds(state.models);
   const { ids: vehicleIds, rows: savedVehicles } = mapLocalIds(state.vehicles);
   const { rows: savedAppointments } = mapLocalIds(state.appointments);
+  const { rows: savedStockItems } = mapLocalIds(state.stockItems || []);
   return normalizeState({
     clients: savedClients,
     brands: savedBrands,
@@ -933,6 +974,7 @@ function prepareLocalStateForCloud(state) {
       clientId: clientIds.get(appointment.clientId) || appointment.clientId,
       vehicleId: vehicleIds.get(appointment.vehicleId) || appointment.vehicleId,
     })),
+    stockItems: savedStockItems,
   });
 }
 
@@ -1006,6 +1048,7 @@ function reconcileLocalStateWithRemote(localState, remoteState) {
         vehicleId,
       };
     }),
+    stockItems: localState.stockItems || remoteState.stockItems || [],
   });
 }
 
@@ -1142,6 +1185,9 @@ async function saveCloudChanges() {
 
     const workingState = normalizeState(currentState());
     validateCloudReferences(workingState);
+    if (!stockItemsSupported && workingState.stockItems.length) {
+      throw new Error("La tabla stock_items todavía no existe en Supabase. Ejecuta supabase-stock-migration.sql y vuelve a cargar la nube.");
+    }
     const clientsToSave = changedRecords(cloudBaseline, workingState, "clients").map((client) => ({
       id: client.id,
       workspace_id: workspaceId,
@@ -1189,12 +1235,26 @@ async function saveCloudChanges() {
       description: appointment.description.trim(),
       created_at: appointment.createdAt || new Date().toISOString(),
     }));
+    const stockItemsToSave = changedRecords(cloudBaseline, workingState, "stockItems").map((item) => ({
+      id: item.id,
+      workspace_id: workspaceId,
+      name: item.name.trim(),
+      description: item.description.trim(),
+      quantity: item.quantity,
+      minimum_quantity: item.minimum,
+      created_at: item.createdAt || new Date().toISOString(),
+      updated_at: item.updatedAt || new Date().toISOString(),
+    }));
 
     await insertChangedRows("clients", clientsToSave, true);
     await insertChangedRows("vehicle_brands", brandsToSave);
     await insertChangedRows("vehicle_models", modelsToSave);
     await insertChangedRows("vehicles", vehiclesToSave, true);
     await insertChangedRows("appointments", appointmentsToSave, true);
+    if (stockItemsSupported) {
+      await insertChangedRows("stock_items", stockItemsToSave, true);
+      await deleteRemoteRows("stock_items", removedIds(cloudBaseline, workingState, "stockItems"));
+    }
     await deleteRemoteRows("appointments", removedIds(cloudBaseline, workingState, "appointments"));
     await deleteRemoteRows("vehicles", removedIds(cloudBaseline, workingState, "vehicles"));
     await deleteRemoteRows("clients", removedIds(cloudBaseline, workingState, "clients"));
@@ -1224,6 +1284,7 @@ async function loadWorkspace(session) {
   models = [];
   vehicles = [];
   appointments = [];
+  stockItems = [];
   renderAll();
   setConnectionStatus("Conectando con la base del taller…", "offline");
   updateAuthButton();
@@ -1305,6 +1366,7 @@ async function activateSession(session) {
     models = [];
     vehicles = [];
     appointments = [];
+    stockItems = [];
     document.querySelector(".profile-details strong").textContent = "Mi taller";
     renderAll();
     setConnectionStatus("Inicia sesión para sincronizar este dispositivo", "offline");
@@ -1333,6 +1395,7 @@ async function activateSession(session) {
     models = [];
     vehicles = [];
     appointments = [];
+    stockItems = [];
     renderAll();
     setConnectionStatus("No se pudo conectar · revisa la configuración", "offline");
     updateAuthButton();
@@ -1516,7 +1579,13 @@ function setActivePage(page) {
   document.querySelectorAll("[data-page]").forEach((section) => {
     section.hidden = section.dataset.page !== page;
   });
-  const sectionName = { home: "Inicio", clients: "Clientes", vehicles: "Vehículos", appointments: "Turnos" }[page];
+  const sectionName = {
+    home: "Inicio",
+    clients: "Clientes",
+    vehicles: "Vehículos",
+    stock: "Existencias",
+    appointments: "Turnos",
+  }[page];
   document.querySelectorAll(".nav-item[data-section]").forEach((item) => {
     const isActive = item.dataset.section === sectionName;
     item.classList.toggle("active", isActive);
@@ -1541,6 +1610,132 @@ function showVehicleList() {
   document.querySelector("#vehicles-list-panel").hidden = false;
   document.querySelector("#vehicle-catalog-panel").hidden = true;
 }
+
+function renderStock() {
+  const query = stockSearchInput.value.trim().toLocaleLowerCase("es");
+  const visibleItems = stockItems.filter((item) =>
+    `${item.name} ${item.description || ""}`.toLocaleLowerCase("es").includes(query)
+  );
+  const units = stockItems.reduce((total, item) => total + item.quantity, 0);
+  const lowCount = stockItems.filter((item) => item.quantity <= item.minimum).length;
+
+  document.querySelector("#stock-products-total").textContent = String(stockItems.length);
+  document.querySelector("#stock-units-total").textContent = String(units);
+  document.querySelector("#stock-low-total").textContent = String(lowCount);
+  document.querySelector("#stock-nav-count").textContent = String(stockItems.length);
+  document.querySelector("#stock-heading-count").textContent = String(stockItems.length);
+  document.querySelector("#stock-results-label").textContent =
+    `${visibleItems.length} ${visibleItems.length === 1 ? "producto" : "productos"}`;
+  document.querySelector("#stock-footer-count").textContent =
+    `Mostrando ${visibleItems.length} de ${stockItems.length} ${stockItems.length === 1 ? "producto" : "productos"}`;
+
+  stockList.innerHTML = visibleItems.map((item) => {
+    const low = item.quantity <= item.minimum;
+    return `
+      <tr${low ? ' class="stock-row-low"' : ""}>
+        <td>
+          <div class="stock-product-cell">
+            <strong>${escapeHtml(item.name)}</strong>
+            <small>${escapeHtml(item.description || "Sin descripción")}</small>
+          </div>
+        </td>
+        <td>
+          <div class="stock-quantity-control">
+            <button type="button" data-stock-action="decrease" data-id="${escapeHtml(item.id)}" aria-label="Reducir ${escapeHtml(item.name)}">−</button>
+            <strong>${item.quantity}</strong>
+            <button type="button" data-stock-action="increase" data-id="${escapeHtml(item.id)}" aria-label="Aumentar ${escapeHtml(item.name)}">+</button>
+          </div>
+        </td>
+        <td>${item.minimum}${low ? ' <span class="stock-low-label">Bajo</span>' : ""}</td>
+        <td>
+          <div class="row-actions">
+            <button class="icon-button" type="button" data-stock-action="edit" data-id="${escapeHtml(item.id)}" aria-label="Editar ${escapeHtml(item.name)}" title="Editar">✎</button>
+            <button class="icon-button delete" type="button" data-stock-action="delete" data-id="${escapeHtml(item.id)}" aria-label="Eliminar ${escapeHtml(item.name)}" title="Eliminar">×</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  const noMatches = stockItems.length > 0 && visibleItems.length === 0;
+  document.querySelector("#stock-empty-state").classList.toggle("visible", visibleItems.length === 0);
+  stockList.hidden = visibleItems.length === 0;
+  const emptyTitle = document.querySelector("#stock-empty-state h3");
+  const emptyCopy = document.querySelector("#stock-empty-state p");
+  if (noMatches) {
+    emptyTitle.textContent = "No encontramos coincidencias";
+    emptyCopy.textContent = "Prueba con otro nombre o descripción.";
+  } else {
+    emptyTitle.textContent = "El inventario comienza aquí";
+    emptyCopy.textContent = "Agrega tu primer producto para comenzar a controlar existencias.";
+  }
+}
+
+function openStockDialog(item = null) {
+  if (!canEditData()) {
+    showToast("Inicia sesión para consultar o modificar el inventario.", true);
+    if (supabaseClient && !workspaceId) openAuthDialog();
+    return;
+  }
+  editingStockId = item ? item.id : null;
+  stockForm.reset();
+  stockError.textContent = "";
+  document.querySelector("#stock-dialog-title").textContent = item ? "Editar producto" : "Agregar producto";
+  document.querySelector("#save-stock").textContent = item ? "Guardar cambios" : "Guardar producto";
+  if (item) {
+    stockForm.elements.name.value = item.name;
+    stockForm.elements.description.value = item.description || "";
+    stockForm.elements.quantity.value = item.quantity;
+    stockForm.elements.minimum.value = item.minimum;
+  } else {
+    stockForm.elements.quantity.value = "0";
+    stockForm.elements.minimum.value = "0";
+  }
+  stockDialog.showModal();
+  stockForm.elements.name.focus();
+}
+
+stockForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = stockForm.elements.name.value.trim();
+  const description = stockForm.elements.description.value.trim();
+  const quantity = Number(stockForm.elements.quantity.value);
+  const minimum = Number(stockForm.elements.minimum.value);
+  if (!name) {
+    stockError.textContent = "Ingresa el nombre del producto.";
+    return;
+  }
+  const duplicateName = stockItems.some((item) =>
+    item.id !== editingStockId &&
+    item.name.toLocaleLowerCase("es") === name.toLocaleLowerCase("es")
+  );
+  if (duplicateName) {
+    stockError.textContent = "Ya existe un producto registrado con ese nombre.";
+    return;
+  }
+  if (!Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(minimum) || minimum < 0) {
+    stockError.textContent = "La cantidad y el mínimo deben ser números enteros iguales o mayores a cero.";
+    return;
+  }
+  const existing = stockItems.find((item) => item.id === editingStockId);
+  const now = new Date().toISOString();
+  const item = {
+    id: editingStockId || createId(),
+    name,
+    description,
+    quantity,
+    minimum,
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now,
+  };
+  const nextItems = existing
+    ? stockItems.map((current) => current.id === existing.id ? item : current)
+    : [item, ...stockItems];
+  if (writeLocalState({ clients, brands, models, vehicles, appointments, stockItems: nextItems })) {
+    stockDialog.close();
+    showToast(`${existing ? "Producto actualizado." : "Producto agregado."}${localSaveNote()}`);
+  }
+});
 
 function populateSelect(select, options, placeholder, selectedId = "") {
   select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>${options.map((option) => `
@@ -2295,6 +2490,7 @@ document.querySelectorAll(".nav-item").forEach((item) => {
     if (section === "Inicio") setActivePage("home");
     else if (section === "Clientes") setActivePage("clients");
     else if (section === "Vehículos") showVehicleList();
+    else if (section === "Existencias") setActivePage("stock");
     else if (section === "Turnos") setActivePage("appointments");
     else showToast(`${section}: este módulo estará disponible próximamente.`);
   });
@@ -2354,6 +2550,47 @@ appointmentList.addEventListener("click", (event) => {
 });
 
 document.querySelector("#add-vehicle-top").addEventListener("click", () => openVehicleDialog());
+document.querySelector("#add-stock-top").addEventListener("click", () => openStockDialog());
+document.querySelector("#add-stock").addEventListener("click", () => openStockDialog());
+document.querySelector("#stock-empty-add").addEventListener("click", () => openStockDialog());
+stockSearchInput.addEventListener("input", renderStock);
+stockList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-stock-action]");
+  if (!button) return;
+  const item = stockItems.find((current) => current.id === button.dataset.id);
+  if (!item) return;
+  const action = button.dataset.stockAction;
+  if (action === "edit") {
+    openStockDialog(item);
+    return;
+  }
+  if (action === "delete") {
+    if (!window.confirm(`¿Eliminar el producto "${item.name}" del inventario?`)) return;
+    if (writeLocalState({
+      clients,
+      brands,
+      models,
+      vehicles,
+      appointments,
+      stockItems: stockItems.filter((current) => current.id !== item.id),
+    })) showToast(`Producto eliminado.${localSaveNote()}`);
+    return;
+  }
+  const change = action === "increase" ? 1 : -1;
+  if (item.quantity + change < 0) {
+    showToast("La cantidad no puede ser negativa.", true);
+    return;
+  }
+  const now = new Date().toISOString();
+  const nextItems = stockItems.map((current) =>
+    current.id === item.id
+      ? { ...current, quantity: current.quantity + change, updatedAt: now }
+      : current
+  );
+  if (writeLocalState({ clients, brands, models, vehicles, appointments, stockItems: nextItems })) {
+    renderStock();
+  }
+});
 document.querySelector("#add-record-entry").addEventListener("click", openRecordEntryDialog);
 document.querySelector("#print-record").addEventListener("click", () => {
   if (!activeRecordVehicleId) return;
@@ -2372,7 +2609,7 @@ document.querySelector("#vehicle-catalog-link").addEventListener("click", () => 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => closeDialogById(button.dataset.closeDialog));
 });
-for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, brandDialog, modelDialog]) {
+for (const modal of [vehicleDialog, transferDialog, recordDialog, recordEntryDialog, closeAppointmentDialog, stockDialog, brandDialog, modelDialog]) {
   modal.addEventListener("click", (event) => {
     if (event.target === modal) modal.close();
   });
@@ -2429,6 +2666,7 @@ if (hasCloudSettings) {
   models = [];
   vehicles = [];
   appointments = [];
+  stockItems = [];
   renderAll();
   updateAuthButton();
   if (!cloudSettingsValid || !supabaseClient) {

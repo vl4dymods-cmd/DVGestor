@@ -96,6 +96,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .appointment-status.closed { color: #3b9a78; }
 .close-appointment { color: #3b9a78; }
 .close-appointment:hover { border-color: #d2eee3; color: #267f61; background: #effaf5; }
+.stock-product-cell { display: grid; gap: 4px; }
+.stock-product-cell strong { color: #344156; font-size: 11px; }
+.stock-product-cell small { color: #96a0af; font-size: 9px; }
+.stock-quantity-control { display: inline-flex; align-items: center; gap: 8px; }
+.stock-quantity-control button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid #e3e8f1; border-radius: 7px; color: #4569e7; background: #f7f8ff; font-size: 16px; line-height: 1; }
+.stock-quantity-control button:hover { border-color: #bac8f3; background: #eef2ff; }
+.stock-quantity-control strong { min-width: 32px; color: #344156; font: 700 13px "Manrope", sans-serif; text-align: center; }
+.stock-row-low { background: #fffaf4; }
+.stock-low-label { display: inline-block; margin-left: 5px; padding: 3px 5px; border-radius: 10px; color: #b56a32; background: #fff0df; font-size: 8px; font-weight: 700; }
 @media (max-width: 760px) {
   .service-record-summary { grid-template-columns: 1fr; }
   .service-record-toolbar { align-items: flex-start; gap: 10px; }
